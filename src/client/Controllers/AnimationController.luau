@@ -1,6 +1,5 @@
 --!strict
--- Animações por keyframes aplicadas em Motor6D/AnimationConstraint.Transform.
--- Funciona sem publicar assets; cada cliente anima todos os personagens que vê.
+-- Animações locais por keyframes aplicadas em Motor6D.Transform.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8,24 +7,26 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local AnimationData = require(Shared.Config.AnimationData)
+local CombatAnimationData = require(Shared.Config.CombatAnimationData)
+for name, data in CombatAnimationData do
+	AnimationData[name] = data
+end
 
-local JOINTS = { "Root", "Waist", "Neck", "RightShoulder", "RightElbow", "RightWrist",
-	"LeftShoulder", "LeftElbow", "LeftWrist", "RightHip", "RightKnee", "LeftHip", "LeftKnee" }
+local JOINTS = {
+	"Root", "Waist", "Neck", "RightShoulder", "RightElbow", "RightWrist",
+	"LeftShoulder", "LeftElbow", "LeftWrist", "RightHip", "RightKnee", "LeftHip", "LeftKnee",
+}
 
 type Action = { name: string, start: number, nextName: string?, hold: boolean }
 type Rig = {
-	action: Action?,
-	cf: { [string]: CFrame },
-	w: { [string]: number },
-	written: { [Instance]: CFrame },
-	joints: { [string]: any },
-	refresh: number,
+	action: Action?, cf: { [string]: CFrame }, w: { [string]: number },
+	written: { [Instance]: CFrame }, joints: { [string]: any }, refresh: number,
 }
 
 local AnimationController = {}
 local rigs: { [Model]: Rig } = {}
-
 local animatedJoints: { [string]: { [string]: boolean } } = {}
+
 for name, anim in AnimationData do
 	local set = {}
 	for _, key in anim.keys do
@@ -37,11 +38,9 @@ for name, anim in AnimationData do
 end
 
 local function ease(a: number, style: string): number
-	if style == "in" then
-		return a * a * a
-	elseif style == "out" then
-		return 1 - (1 - a) ^ 3
-	elseif style == "back" then
+	if style == "in" then return a * a * a end
+	if style == "out" then return 1 - (1 - a) ^ 3 end
+	if style == "back" then
 		local c = 1.70158
 		return 1 + (c + 1) * (a - 1) ^ 3 + c * (a - 1) ^ 2
 	end
@@ -63,8 +62,8 @@ local function sample(name: string, t: number): { [string]: CFrame }
 	for joint in animatedJoints[name] do
 		local va = a.pose[joint] or Vector3.zero
 		local vb = b.pose[joint] or Vector3.zero
-		local v = va + (vb - va) * alpha
-		local cf = CFrame.Angles(math.rad(v.X), math.rad(v.Y), math.rad(v.Z))
+		local value = va + (vb - va) * alpha
+		local cf = CFrame.Angles(math.rad(value.X), math.rad(value.Y), math.rad(value.Z))
 		if joint == "Root" then
 			local ya = a.pose.RootY and a.pose.RootY.X or 0
 			local yb = b.pose.RootY and b.pose.RootY.X or 0
@@ -78,31 +77,32 @@ end
 local function getRig(character: Model): Rig
 	local rig = rigs[character]
 	if not rig then
-		local created: Rig = { action = nil, cf = {}, w = {}, written = {}, joints = {}, refresh = 0 }
-		rigs[character] = created
-		return created
+		rig = { action = nil, cf = {}, w = {}, written = {}, joints = {}, refresh = 0 }
+		rigs[character] = rig
 	end
 	return rig
 end
 
 local function findJoints(character: Model, rig: Rig)
 	table.clear(rig.joints)
-	for _, d in character:GetDescendants() do
-		if (d:IsA("Motor6D") or d:IsA("AnimationConstraint")) and table.find(JOINTS, d.Name) then
-			rig.joints[d.Name] = d
+	for _, descendant in character:GetDescendants() do
+		if (descendant:IsA("Motor6D") or descendant:IsA("AnimationConstraint")) and table.find(JOINTS, descendant.Name) then
+			rig.joints[descendant.Name] = descendant
 		end
 	end
 end
 
 function AnimationController.play(character: Model, name: string, nextName: string?, hold: boolean?)
+	if not AnimationData[name] then
+		warn("[PulsoAstral] Animação ausente: " .. name)
+		return
+	end
 	getRig(character).action = { name = name, start = os.clock(), nextName = nextName, hold = hold == true }
 end
 
 function AnimationController.stop(character: Model)
 	local rig = rigs[character]
-	if rig then
-		rig.action = nil
-	end
+	if rig then rig.action = nil end
 end
 
 local function step(character: Model, rig: Rig, dt: number)
@@ -120,15 +120,16 @@ local function step(character: Model, rig: Rig, dt: number)
 
 	local target: { [string]: CFrame } = {}
 	local weight: { [string]: number } = {}
-
 	local baseName: string? = if isDummy then "DummyIdle"
 		elseif character:GetAttribute("PulsoEquipped") then "Idle"
 		else nil
-	if baseName then
+
+	if baseName and AnimationData[baseName] then
 		for joint, cf in sample(baseName, now % AnimationData[baseName].length) do
 			target[joint] = cf
-			-- em movimento, mantém só o braço da luva e deixa a caminhada padrão
-			weight[joint] = if moving or airborne then (if string.sub(joint, 1, 5) == "Right" and not string.find(joint, "Hip") and not string.find(joint, "Knee") then 0.6 else 0) else 1
+			weight[joint] = if moving or airborne
+				then (if string.sub(joint, 1, 5) == "Right" and not string.find(joint, "Hip") and not string.find(joint, "Knee") then 0.6 else 0)
+				else 1
 		end
 	end
 
@@ -138,7 +139,7 @@ local function step(character: Model, rig: Rig, dt: number)
 		local t = now - action.start
 		if t >= anim.length and not action.hold then
 			if action.nextName then
-				AnimationController.play(character, action.nextName)
+				AnimationController.play(character, action.nextName, action.nextName)
 				action = rig.action :: Action
 				anim = AnimationData[action.name]
 				t = 0
@@ -163,17 +164,16 @@ local function step(character: Model, rig: Rig, dt: number)
 
 	local alpha = 1 - math.exp(-dt * 30)
 	for name, joint in rig.joints do
-		local w = rig.w[name] or 0
-		w += ((weight[name] or 0) - w) * alpha
-		rig.w[name] = w
+		local weightNow = rig.w[name] or 0
+		weightNow += ((weight[name] or 0) - weightNow) * alpha
+		rig.w[name] = weightNow
 		if target[name] then
 			rig.cf[name] = (rig.cf[name] or CFrame.identity):Lerp(target[name], alpha)
 		end
 		local last = rig.written[joint]
-		-- se o Animator não reescreveu a junta, a base é neutra (evita acumular)
 		local base: CFrame = if last and joint.Transform:FuzzyEq(last, 1e-4) then CFrame.identity else joint.Transform
-		if w > 0.002 then
-			local result = base:Lerp(rig.cf[name] or CFrame.identity, w)
+		if weightNow > 0.002 then
+			local result = base:Lerp(rig.cf[name] or CFrame.identity, weightNow)
 			joint.Transform = result
 			rig.written[joint] = result
 		elseif last then
@@ -187,21 +187,13 @@ function AnimationController.start()
 	RunService.PreSimulation:Connect(function(dt)
 		for _, player in Players:GetPlayers() do
 			local character = player.Character
-			if character and character:GetAttribute("PulsoEquipped") then
-				getRig(character)
-			end
+			if character and character:GetAttribute("PulsoEquipped") then getRig(character) end
 		end
 		for _, model in CollectionService:GetTagged("PulsoDummy") do
-			if model:IsA("Model") then
-				getRig(model)
-			end
+			if model:IsA("Model") then getRig(model) end
 		end
 		for character, rig in rigs do
-			if character.Parent then
-				step(character, rig, dt)
-			else
-				rigs[character] = nil
-			end
+			if character.Parent then step(character, rig, dt) else rigs[character] = nil end
 		end
 	end)
 end
