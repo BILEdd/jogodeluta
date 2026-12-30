@@ -38,17 +38,17 @@ function SelectionScreen.init(onEquip: () -> ())
 	opener.Enabled = false
 
 	local open = Theme.button("ESTILO [G]", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.45, 0),
-		Size = UDim2.fromOffset(130, 40), TextColor3 = Theme.Ouro }, opener:FindFirstChild("Root") :: Frame)
+		Size = UDim2.fromOffset(130, 40), TextColor3 = Theme.Bronze }, opener:FindFirstChild("Root") :: Frame)
 	open.Activated:Connect(function()
 		SelectionScreen.show(true)
 	end)
 
 	local card = Theme.panel({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.48),
-		Size = UDim2.fromOffset(680, 380) }, gui:FindFirstChild("Root") :: Frame, Theme.Violeta)
+		Size = UDim2.fromOffset(680, 380) }, gui:FindFirstChild("Root") :: Frame, Theme.Couro)
 
 	local view = Theme.make("ViewportFrame", { Position = UDim2.fromOffset(16, 16), Size = UDim2.fromOffset(310, 348),
-		BackgroundColor3 = Theme.Painel, BorderSizePixel = 0, Ambient = Color3.fromRGB(150, 140, 190),
-		LightColor = Color3.new(1, 1, 1), LightDirection = Vector3.new(-1, -1, -0.5) }, card)
+		BackgroundColor3 = Theme.Painel, BorderSizePixel = 0, Ambient = Color3.fromRGB(128, 116, 99),
+		LightColor = Color3.fromRGB(235, 222, 198), LightDirection = Vector3.new(-1, -1, -0.5) }, card)
 	Theme.make("UICorner", {}, view)
 	local model = GloveBuilder.preview()
 	model.Parent = view
@@ -56,17 +56,17 @@ function SelectionScreen.init(onEquip: () -> ())
 	view.CurrentCamera = camera
 
 	local left = Enum.TextXAlignment.Left
-	Theme.label("ESTILO 01", 13, Theme.Ciano, Theme.Forte, { Position = UDim2.fromOffset(348, 30),
+	Theme.label("ESTILO 01  /  COMBATE URBANO", 13, Theme.Vermelho, Theme.Forte, { Position = UDim2.fromOffset(348, 30),
 		Size = UDim2.fromOffset(300, 16), TextXAlignment = left }, card)
 	Theme.label("PULSO\nASTRAL", 44, Theme.Texto, Theme.Titulo, { Position = UDim2.fromOffset(348, 52),
 		Size = UDim2.fromOffset(310, 100), TextXAlignment = left }, card)
 	Theme.label(StyleConfig.Description, 15, Theme.Suave, Theme.Corpo, { Position = UDim2.fromOffset(348, 168),
 		Size = UDim2.fromOffset(300, 60), TextWrapped = true, TextXAlignment = left, TextYAlignment = Enum.TextYAlignment.Top }, card)
-	Theme.label("M1  Combo   •   F  Bloquear   •   Q  Dash   •   1–4  Habilidades", 12, Theme.Ouro, Theme.Forte, {
+	Theme.label("M1  Combo   •   F  Bloquear   •   Q  Dash   •   1–4  Habilidades", 12, Theme.Bronze, Theme.Forte, {
 		Position = UDim2.fromOffset(348, 240), Size = UDim2.fromOffset(310, 18), TextXAlignment = left }, card)
 
 	local equip = Theme.button("EQUIPAR", { Position = UDim2.fromOffset(348, 276), Size = UDim2.fromOffset(300, 52),
-		BackgroundColor3 = Theme.Violeta, TextSize = 20 }, card)
+		BackgroundColor3 = Theme.Couro, TextSize = 20 }, card)
 	equip.Activated:Connect(function()
 		onEquip()
 	end)
