@@ -524,6 +524,18 @@ function VFX.dash(character: Model, direction: string)
 	VFX.ring(CFrame.new(origin), 0.35, 1.5, 0.2, C.Violeta, 0.12)
 end
 
+function VFX.skillStart(character: Model, skillId: string)
+	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then return end
+	if skillId == "Skill4" then
+		VFX.specialRise(character)
+	elseif skillId == "Skill2" then
+		local center = root.Position + Vector3.new(0, 1.1, 0)
+		VFX.ring(CFrame.new(center), 0.4, 2.8, 0.35, C.Ciano, 0.13)
+		VFX.burst(center, C.Violeta, 18, 0.3, 8)
+	end
+end
+
 function VFX.skill(character: Model, skillId: string)
 	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local hand = character:FindFirstChild("RightHand") :: BasePart?
@@ -548,7 +560,6 @@ function VFX.skill(character: Model, skillId: string)
 		importedMesh("FX_Skill4_Outer", CFrame.new(center), 3.0, 1.2)
 		importedMesh("FX_Skill4_Inner", CFrame.new(center) * CFrame.Angles(math.rad(90), 0, 0), 2.3, 1.1)
 		importedMesh("FX_Skill4_Sigil", CFrame.new(center), 2.7, 1.0)
-		VFX.specialRise(character)
 		VFX.specialImpact(character)
 	end
 end
