@@ -10,6 +10,7 @@ O estilo foi reconstruído na branch rebuild/pulso-astral-combat. Consulte docs/
 - F: bloquear enquanto pressionado.
 - Q: dash frontal ou direcional conforme a movimentação.
 - 1–4: quatro habilidades.
+- T perto do dummy: reiniciar o treinamento.
 - H: painel de controles.
 - C: demonstração.
 - Backspace: pular cutscene.
