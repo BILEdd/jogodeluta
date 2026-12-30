@@ -123,6 +123,7 @@ function events.Skill(character, data, mine)
 	local animation = data.animation or skillId
 	AnimationController.play(character, animation)
 	VFX.trail(character, 0.42)
+	VFX.skillStart(character, skillId)
 	task.delay(data.hitAt or 0.3, function()
 		if character.Parent then VFX.skill(character, skillId) end
 	end)
