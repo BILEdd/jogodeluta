@@ -201,6 +201,20 @@ function StyleController.start()
 			doPress("Skill3")
 		elseif input.KeyCode == Enum.KeyCode.Four then
 			doPress("Skill4")
+		elseif input.KeyCode == CombatConfig.Gamepad.M1 then
+			doPress("M1")
+		elseif input.KeyCode == CombatConfig.Gamepad.Block then
+			doPress("Block")
+		elseif input.KeyCode == CombatConfig.Gamepad.Dash then
+			doDash()
+		elseif input.KeyCode == CombatConfig.Gamepad.Skill1 then
+			doPress("Skill1")
+		elseif input.KeyCode == CombatConfig.Gamepad.Skill2 then
+			doPress("Skill2")
+		elseif input.KeyCode == CombatConfig.Gamepad.Skill3 then
+			doPress("Skill3")
+		elseif input.KeyCode == CombatConfig.Gamepad.Skill4 then
+			doPress("Skill4")
 		elseif input.KeyCode == CombatConfig.Input.Equip then
 			if equipped then send("Unequip") else SelectionScreen.show(true) end
 		elseif input.KeyCode == CombatConfig.Input.Panel and equipped then
@@ -211,7 +225,9 @@ function StyleController.start()
 	end)
 
 	UserInputService.InputEnded:Connect(function(input)
-		if input.KeyCode == CombatConfig.Input.Block then doRelease("Block") end
+		if input.KeyCode == CombatConfig.Input.Block or input.KeyCode == CombatConfig.Gamepad.Block then
+			doRelease("Block")
+		end
 	end)
 
 	player.CharacterAdded:Connect(function()
