@@ -88,6 +88,7 @@ local function applyHitstun(target: Model, humanoid: Humanoid, duration: number)
 	if type(savedSpeed) ~= "number" then
 		savedSpeed = humanoid.WalkSpeed
 		target:SetAttribute("CombatStunSavedWalkSpeed", savedSpeed)
+		target:SetAttribute("CombatStunSavedJumpPower", humanoid.JumpPower)
 	end
 	local serial = (stunSerial[target] or 0) + 1
 	stunSerial[target] = serial
@@ -96,9 +97,11 @@ local function applyHitstun(target: Model, humanoid: Humanoid, duration: number)
 	task.delay(duration, function()
 		if stunSerial[target] ~= serial or not target.Parent or not humanoid.Parent then return end
 		local restore = target:GetAttribute("CombatStunSavedWalkSpeed")
+		local restoreJump = target:GetAttribute("CombatStunSavedJumpPower")
 		if type(restore) == "number" then humanoid.WalkSpeed = restore end
-		humanoid.JumpPower = 50
+		if type(restoreJump) == "number" then humanoid.JumpPower = restoreJump end
 		target:SetAttribute("CombatStunSavedWalkSpeed", nil)
+		target:SetAttribute("CombatStunSavedJumpPower", nil)
 		if targetPlayer then sync(targetPlayer) end
 	end)
 end
