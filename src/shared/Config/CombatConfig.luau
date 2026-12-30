@@ -53,5 +53,14 @@ local CombatConfig = {
 		Panel = Enum.KeyCode.H,
 		SkipCutscene = Enum.KeyCode.Backspace,
 	},
+	Gamepad = {
+		M1 = Enum.KeyCode.ButtonR2,
+		Block = Enum.KeyCode.ButtonL2,
+		Dash = Enum.KeyCode.ButtonB,
+		Skill1 = Enum.KeyCode.ButtonX,
+		Skill2 = Enum.KeyCode.ButtonY,
+		Skill3 = Enum.KeyCode.ButtonA,
+		Skill4 = Enum.KeyCode.ButtonR1,
+	},
 }
 return CombatConfig
