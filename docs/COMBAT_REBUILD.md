@@ -35,6 +35,7 @@ Branch: rebuild/pulso-astral-combat
 - T perto do dummy: reiniciar o treinamento.
 - Q: dash na direção de movimento; parado, dash frontal.
 - 1, 2, 3, 4: habilidades.
+- Controle: R2 M1, L2 Block, B Dash, X/Y/A/R1 habilidades.
 - H: painel de controles.
 - C: demonstração cinematográfica.
 - Backspace: pular cutscene.
