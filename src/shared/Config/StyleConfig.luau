@@ -1,15 +1,15 @@
 --!strict
 local StyleConfig = {
-	Name = "Pulso Astral",
-	Description = "Um estilo de combate que canaliza energia por uma luva modular e um núcleo ressonante.",
+	Name = "Manopla de Rua",
+	Description = "Combate corpo a corpo de ritmo rápido, com uma braçadeira artesanal de couro, tecido e metal gasto.",
 	EnergyMax = 100,
 	EnergyRegen = 10,
 
 	Abilities = {
-		Skill1 = { name = "Pulso Ressonante", key = Enum.KeyCode.One, cost = 10, cooldown = 5, text = "Pulso frontal rápido que abre a sequência." },
-		Skill2 = { name = "Órbita Condutora", key = Enum.KeyCode.Two, cost = 20, cooldown = 8, text = "Uma órbita energética se expande ao redor do usuário." },
-		Skill3 = { name = "Passo de Sobrecarga", key = Enum.KeyCode.Three, cost = 22, cooldown = 9, text = "Avanço curto com um rastro de energia." },
-		Skill4 = { name = "Colapso Astral", key = Enum.KeyCode.Four, cost = 55, cooldown = 24, text = "Sequência cinematográfica com uma grande expansão de energia." },
+		Skill1 = { name = "Soco Pesado", key = Enum.KeyCode.One, cost = 10, cooldown = 5, text = "Um golpe curto e direto com impacto seco." },
+		Skill2 = { name = "Varredura", key = Enum.KeyCode.Two, cost = 20, cooldown = 8, text = "Uma sequência giratória de golpes com amplo arco visual." },
+		Skill3 = { name = "Avanço Rápido", key = Enum.KeyCode.Three, cost = 22, cooldown = 9, text = "Um avanço curto para encurtar distância." },
+		Skill4 = { name = "Sequência Final", key = Enum.KeyCode.Four, cost = 55, cooldown = 24, text = "Uma sequência cinematográfica de combate corpo a corpo." },
 	},
 	Order = { "Skill1", "Skill2", "Skill3", "Skill4" },
 
