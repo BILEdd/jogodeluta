@@ -1,0 +1,6 @@
+.vscode/
+.DS_Store
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+node_modules/
