@@ -58,7 +58,7 @@ function SelectionScreen.init(onEquip: () -> ())
 	local left = Enum.TextXAlignment.Left
 	Theme.label("ESTILO 01  /  COMBATE URBANO", 13, Theme.Vermelho, Theme.Forte, { Position = UDim2.fromOffset(348, 30),
 		Size = UDim2.fromOffset(300, 16), TextXAlignment = left }, card)
-	Theme.label("PULSO\nASTRAL", 44, Theme.Texto, Theme.Titulo, { Position = UDim2.fromOffset(348, 52),
+	Theme.label("MANOPLA\nDE RUA", 44, Theme.Texto, Theme.Titulo, { Position = UDim2.fromOffset(348, 52),
 		Size = UDim2.fromOffset(310, 100), TextXAlignment = left }, card)
 	Theme.label(StyleConfig.Description, 15, Theme.Suave, Theme.Corpo, { Position = UDim2.fromOffset(348, 168),
 		Size = UDim2.fromOffset(300, 60), TextWrapped = true, TextXAlignment = left, TextYAlignment = Enum.TextYAlignment.Top }, card)
