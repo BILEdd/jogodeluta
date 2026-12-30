@@ -1,52 +1,58 @@
-"""Fonte da luva Pulso Astral. Coordenadas em studs Roblox, relativas à mão (H) ou antebraço (F).
-Todos os elos são detalhes fixos e decorativos, não componentes funcionais."""
-G, C, V, O = "Grafite", "Ciano", "Violeta", "Ouro"
+"""Manopla de Rua: manopla de couro, tecido e metal gasto.
+Peça cosmética de personagem. Todas as correntes/argolas são ornamentais e fixas."""
+COURO = "Couro"
+COURO_ESCURO = "CouroEscuro"
+ACO = "AcoGasto"
+ACO_CLARO = "AcoClaro"
+LINHO = "Linho"
+VERMELHO = "Vermelho"
+BRONZE = "Bronze"
+
 P = []
 
 def add(name, on, shape, size, pos, mat, rot=(0, 0, 0)):
     P.append(dict(name=name, on=on, shape=shape, size=size, pos=pos, mat=mat, rot=rot))
 
-def frame(name, on, y, w, h, t, mat):
-    e = w / 2 - t / 2
-    add(name + "F", on, "plate", (w, h, t), (0, y, -e), mat)
-    add(name + "T", on, "plate", (w, h, t), (0, y, e), mat)
-    add(name + "D", on, "plate", (t, h, w - 2*t), (e, y, 0), mat)
-    add(name + "E", on, "plate", (t, h, w - 2*t), (-e, y, 0), mat)
+# Dorso da mão: couro por baixo e placas sobrepostas, sem núcleo tecnológico.
+add("BaseDorso", "H", "capsule", (0.92, 0.30, 0.90), (0.02, 0.00, 0.00), COURO)
+add("PlacaDorso", "H", "plate", (0.16, 0.39, 0.70), (0.42, 0.09, 0.00), ACO)
+add("PlacaCentral", "H", "plate", (0.09, 0.29, 0.46), (0.54, 0.16, 0.00), ACO_CLARO)
+add("FileteCentral", "H", "plate", (0.035, 0.20, 0.22), (0.60, 0.19, 0.00), BRONZE)
+add("BordaDorsoA", "H", "plate", (0.08, 0.32, 0.07), (0.55, 0.08, -0.25), BRONZE)
+add("BordaDorsoB", "H", "plate", (0.08, 0.32, 0.07), (0.55, 0.08, 0.25), BRONZE)
 
-# Palma e carenagem em camadas.
-add("Palma", "H", "capsule", (1.02, 0.34, 0.98), (0, 0, 0), G)
-add("PlacaDorso", "H", "plate", (0.16, 0.46, 0.86), (0.59, 0.035, 0), G, (0, 0, -3))
-add("MolduraTopo", "H", "plate", (0.09, 0.055, 0.78), (0.68, 0.245, 0), O)
-add("MolduraBase", "H", "plate", (0.09, 0.055, 0.78), (0.68, -0.205, 0), O)
-add("Nucleo", "H", "sphere", (0.34, 0.34, 0.34), (0.72, 0.02, 0), C)
-add("NucleoAnel", "H", "torus", (0.46, 0.46, 0.13), (0.72, 0.02, 0), O, (0, 90, 0))
-add("NucleoHalo", "H", "torus", (0.60, 0.60, 0.045), (0.72, 0.02, 0), V, (0, 90, 0))
-add("MolduraFrente", "H", "plate", (0.08, 0.38, 0.06), (0.69, 0.015, -0.27), O)
-add("MolduraTras", "H", "plate", (0.08, 0.38, 0.06), (0.69, 0.015, 0.27), O)
+# Proteções individuais sobre as juntas dos dedos.
+for i, z in enumerate((-0.31, -0.105, 0.105, 0.31), 1):
+    add(f"ProtetorDedo{i}", "H", "plate", (0.16, 0.13, 0.16), (0.41, 0.16, z), ACO_CLARO, (0, 0, -8))
+    add(f"RebiteDedo{i}", "H", "sphere", (0.065, 0.065, 0.065), (0.51, 0.22, z), BRONZE)
+    add(f"FaixaDedo{i}", "H", "plate", (0.11, 0.055, 0.13), (0.31, -0.13, z), COURO_ESCURO)
+add("ProtetorPolegar", "H", "plate", (0.20, 0.22, 0.18), (0.14, 0.09, -0.55), ACO, (18, 0, -18))
+add("CorreiaPolegar", "H", "plate", (0.11, 0.07, 0.20), (0.04, -0.07, -0.56), COURO)
 
-# Placas e juntas individuais.
-for i, z in enumerate((-0.36, -0.12, 0.12, 0.36), 1):
-    add(f"Junta{i}", "H", "cylinder", (0.22, 0.13, 0.18), (0.50, -0.19, z), O, (90, 0, 0))
-    add(f"Dedo{i}", "H", "capsule", (0.20, 0.25, 0.17), (0.39, -0.34, z), G, (0, 0, -15))
-    add(f"LuzDedo{i}", "H", "plate", (0.045, 0.10, 0.075), (0.52, -0.33, z), C, (0, 0, -15))
-add("Polegar", "H", "capsule", (0.25, 0.31, 0.21), (0.18, -0.13, -0.59), G, (20, 0, 0))
-frame("FiletePalma", "H", 0.145, 1.06, 0.055, 0.055, V)
+# Corpo da braçadeira: couro grosso, faixas de linho e placas sobrepostas.
+add("BaseBracadeira", "F", "capsule", (0.90, 0.94, 0.90), (0.00, 0.00, 0.00), COURO_ESCURO)
+add("PainelCouroFrontal", "F", "plate", (0.15, 0.67, 0.72), (0.53, 0.02, 0.00), COURO)
+add("PlacaAntebraco", "F", "plate", (0.18, 0.61, 0.68), (0.63, 0.06, 0.00), ACO)
+add("PlacaSobreposta", "F", "plate", (0.11, 0.38, 0.48), (0.72, 0.13, 0.00), ACO_CLARO)
+add("ReforcoLateralA", "F", "plate", (0.12, 0.50, 0.17), (0.57, 0.00, -0.34), ACO)
+add("ReforcoLateralB", "F", "plate", (0.12, 0.50, 0.17), (0.57, 0.00, 0.34), ACO)
+add("FileteBronze", "F", "plate", (0.035, 0.43, 0.045), (0.785, 0.10, 0.00), BRONZE)
 
-# Braçadeira de antebraço com filetes, painéis e elos decorativos.
-add("Punho", "F", "cylinder", (1.10, 0.20, 1.10), (0, -0.40, 0), G)
-add("Bracal", "F", "capsule", (1.00, 0.62, 1.00), (0, -0.02, 0), G)
-add("PlacaBraco1", "F", "plate", (0.13, 0.50, 0.82), (0.57, 0.04, 0), G, (0, 0, -4))
-add("PlacaBraco2", "F", "plate", (0.11, 0.34, 0.62), (0.65, 0.20, 0), G, (0, 0, -8))
-add("VeiaCiano", "F", "plate", (0.045, 0.55, 0.085), (0.72, 0.02, 0), C, (0, 0, -6))
-add("VeiaFrente", "F", "plate", (0.06, 0.48, 0.045), (0.30, 0.0, -0.53), V)
-add("VeiaTras", "F", "plate", (0.06, 0.48, 0.045), (0.30, 0.0, 0.53), V)
-frame("AroPunho", "F", -0.27, 1.16, 0.09, 0.075, O)
-frame("AroTopo", "F", 0.27, 1.12, 0.08, 0.075, O)
+# Bandagens grossas cobrindo partes do bracelete.
+for i, y in enumerate((-0.39, -0.22, 0.24, 0.39), 1):
+    add(f"Bandagem{i}", "F", "torus", (0.98, 0.13, 0.98), (0.00, y, 0.00), LINHO, (0, 0, (i % 2) * 8))
+# Tiras de couro e tecido cruzando a braçadeira.
+add("TiraCouroA", "F", "plate", (0.10, 0.45, 0.12), (0.69, -0.20, -0.22), COURO, (0, 0, -12))
+add("TiraCouroB", "F", "plate", (0.10, 0.45, 0.12), (0.69, 0.20, 0.22), COURO, (0, 0, 12))
+add("TiraVermelha", "F", "plate", (0.065, 0.46, 0.055), (0.74, 0.00, 0.22), VERMELHO, (0, 0, 8))
 
-for i, angle in enumerate((-55, -33, -11, 11, 33, 55), 1):
-    add(f"EloOrnamental{i}", "F", "torus", (0.18, 0.18, 0.055),
-        (0.54, 0.11, (i - 3.5) * 0.16), O, (angle, 0, 0))
-add("ModuloFrente", "F", "plate", (0.21, 0.30, 0.15), (0.53, 0.14, -0.55), O)
-add("ModuloTras", "F", "plate", (0.21, 0.30, 0.15), (0.53, 0.14, 0.55), O)
-add("LuzModuloFrente", "F", "plate", (0.045, 0.16, 0.09), (0.65, 0.15, -0.55), C)
-add("LuzModuloTras", "F", "plate", (0.045, 0.16, 0.09), (0.65, 0.15, 0.55), C)
+# Rebites e fivela de metal envelhecido.
+for i, y in enumerate((-0.22, 0.22), 1):
+    for j, z in enumerate((-0.27, 0.27), 1):
+        add(f"RebiteLateral{i}{j}", "F", "sphere", (0.075, 0.075, 0.075), (0.72, y, z), BRONZE)
+add("FivelaBase", "F", "plate", (0.12, 0.19, 0.24), (0.73, -0.31, 0.00), ACO_CLARO)
+add("FivelaCentro", "F", "plate", (0.045, 0.10, 0.12), (0.80, -0.31, 0.00), BRONZE)
+
+# Pequena sequência de elos decorativos, presos à braçadeira; não se soltam nem atuam como ferramenta.
+for i, z in enumerate((-0.28, -0.14, 0.00, 0.14, 0.28), 1):
+    add(f"EloOrnamental{i}", "F", "torus", (0.17, 0.12, 0.12), (0.76, 0.27, z), ACO_CLARO, (0, 0, 22 if i % 2 else -22))
