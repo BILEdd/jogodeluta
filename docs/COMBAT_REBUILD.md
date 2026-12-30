@@ -55,6 +55,10 @@ O script gera:
 - assets/blender/PulsoAstralVFX.blend
 - assets/models/LuvaAstral.fbx
 - assets/models/PulsoAstralVFX.fbx
+- assets/images/LuvaAstral_frente.png
+- assets/images/LuvaAstral_lateral.png
+- assets/images/LuvaAstral_traseira.png
+- assets/images/LuvaAstral_detalhe_nucleo.png
 - src/shared/Config/GloveData.luau
 
 ## Importação no Roblox Studio
