@@ -1,64 +1,54 @@
-"""Renderiza vistas de revisão da braçadeira Manopla de Rua.
-Execute na raiz: blender -b -P assets/blender/render_previews.py"""
-import bpy, os, sys
-from mathutils import Vector
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
-sys.path.insert(0, HERE)
-from build_assets import build_glove
+"""Renderiza o par de luvas e folhas de poses. Uso: blender -b -P render_previews.py -- <pasta> [--so-luvas]"""
+import bpy, math, os, sys, mathutils
+HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HERE)
+src=open(os.path.join(HERE,"build_assets.py")).read().split("def export")[0]
+exec(src.replace("__file__",repr(os.path.join(HERE,"build_assets.py"))))
+from anim_spec import A
+from rig import fk, sample
+OUT=sys.argv[sys.argv.index("--")+1]; os.makedirs(OUT,exist_ok=True)
+C4=C.to_4x4()
+def scene(res):
+    s=bpy.context.scene; s.render.engine='CYCLES'; s.cycles.samples=20; s.cycles.use_denoising=False
+    s.render.resolution_x,s.render.resolution_y=res
+    w=bpy.data.worlds.new("w"); s.world=w; w.use_nodes=True
+    w.node_tree.nodes["Background"].inputs[0].default_value=(0.16,0.17,0.22,1)
+    for loc,e in (((6,6,8),1100),((-7,3,4),700),((3,-8,3),400)):
+        l=bpy.data.lights.new("l",'AREA'); l.energy=e; l.size=4
+        o=bpy.data.objects.new("l",l); s.collection.objects.link(o); o.location=loc
+        o.rotation_euler=(-mathutils.Vector(loc)).to_track_quat('-Z','Y').to_euler()
+def cam(loc,target,lens=60):
+    c=bpy.data.cameras.new("c"); c.lens=lens; o=bpy.data.objects.new("c",c)
+    bpy.context.scene.collection.objects.link(o); bpy.context.scene.camera=o
+    o.location=loc; o.rotation_euler=(mathutils.Vector(target)-mathutils.Vector(loc)).to_track_quat('-Z','Y').to_euler()
+def shot(p): bpy.context.scene.render.filepath=p; bpy.ops.render.render(write_still=True)
 
-build_glove()
-scene = bpy.context.scene
-scene.render.engine = "BLENDER_EEVEE_NEXT"
-scene.render.resolution_x = 1200
-scene.render.resolution_y = 1200
-scene.render.resolution_percentage = 100
-scene.render.image_settings.file_format = "PNG"
-scene.render.film_transparent = False
-scene.world.color = (0.035, 0.03, 0.026)
-scene.render.image_settings.color_mode = "RGBA"
+def gloves_shot(YAW=48,PITCH=78,name="luvas.png"):
+    clear(); scene((1200,800))
+    for d in ALL:
+        sg=1 if d["side"]=="D" else -1
+        M=(mathutils.Matrix.Translation((sg*1.0,0,0))@mathutils.Matrix.Rotation(math.radians(sg*YAW),4,'Z')
+           @mathutils.Matrix.Rotation(math.radians(PITCH),4,'X')@mathutils.Matrix.Translation((0,0,-(0.3 if d["on"]=="F" else -0.3))))
+        o=piece(d); o.matrix_world=M@mathutils.Matrix.Translation((0,0,0.6 if d["on"]=="F" else 0))
+    cam((0,8.0,2.6),(0,-0.1,0),70); shot(os.path.join(OUT,name))
 
-floor_mat = bpy.data.materials.new("Backdrop_Asphalt")
-floor_mat.diffuse_color = (0.045, 0.045, 0.043, 1)
-floor_mat.use_nodes = True
-floor_mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.045, 0.045, 0.043, 1)
-floor_mat.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.92
-bpy.ops.mesh.primitive_plane_add(size=14, location=(0, 0, -1.1))
-floor = bpy.context.object
-floor.name = "Preview_Asphalt"
-floor.data.materials.append(floor_mat)
+def posed(pose,xoff):
+    c,s=fk(pose)
+    skin=bpy.data.materials.new("corpo"); skin.use_nodes=True
+    skin.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value=(0.4,0.43,0.5,1)
+    shift=mathutils.Matrix.Translation((xoff,0,0))
+    for part,M in c.items():
+        if part=="HRP": continue
+        o=mesh(part,"box",s[part],"Grafite"); o.data.materials[0]=skin
+        o.matrix_world=shift@C4@mathutils.Matrix(M.tolist())@C4.transposed()
+    for d in ALL:
+        M=c[("Right" if d["side"]=="D" else "Left")+("Hand" if d["on"]=="H" else "LowerArm")]
+        o=piece(d); o.matrix_world=shift@C4@mathutils.Matrix(M.tolist())@C4.transposed()
 
-def area(name, location, power, color, size):
-    data = bpy.data.lights.new(name, "AREA")
-    data.energy = power
-    data.color = color
-    data.shape = "DISK"
-    data.size = size
-    light = bpy.data.objects.new(name, data)
-    scene.collection.objects.link(light)
-    light.location = location
-    light.rotation_euler = (Vector((0, 0, 0.1)) - light.location).to_track_quat("-Z", "Y").to_euler()
-
-area("Warm_Key", (4, -5, 5), 760, (1.0, 0.77, 0.56), 4)
-area("Soft_Fill", (-4, -2, 3), 470, (0.72, 0.76, 0.82), 3.5)
-area("Red_Rim", (1, 4, 4), 620, (0.52, 0.18, 0.14), 3)
-
-camera_data = bpy.data.cameras.new("ReviewCamera")
-camera = bpy.data.objects.new("ReviewCamera", camera_data)
-scene.collection.objects.link(camera)
-scene.camera = camera
-camera_data.lens = 66
-
-os.makedirs(os.path.join(ROOT, "assets", "images"), exist_ok=True)
-shots = {
-    "ManoplaRua_frente.png": ((3.7, -6.8, 2.5), (0.15, 0.1, 0.1)),
-    "ManoplaRua_lateral.png": ((7.0, -2.0, 2.2), (0.15, 0.1, 0.1)),
-    "ManoplaRua_traseira.png": ((-3.0, 6.8, 2.5), (0.15, 0.1, 0.1)),
-    "ManoplaRua_detalhe_aco.png": ((2.4, -3.4, 1.2), (0.55, 0.14, 0.0)),
-}
-for filename, (position, target) in shots.items():
-    camera.location = position
-    camera.rotation_euler = (Vector(target) - camera.location).to_track_quat("-Z", "Y").to_euler()
-    scene.render.filepath = os.path.join(ROOT, "assets", "images", filename)
-    bpy.ops.render.render(write_still=True)
-    print("[ManoplaRua] Render:", filename)
+gloves_shot(); gloves_shot(82,28,"luvas_perfil.png")
+if "--so-luvas" not in sys.argv:
+    SHEETS=dict(poses1=[("Idle",0),("Equip",0.9),("Pulse1",0.14),("Pulse2",0.17),("Pulse3",0.2),("Pulse4",0.38)],
+                poses2=[("Charge",0.9),("Release",0.2),("BlackFlash",0.2),("Block",0.2),("Special",2.0),("Special",2.7)])
+    for name,items in SHEETS.items():
+        clear(); scene((1800,460))
+        for i,(an,t) in enumerate(items): posed(sample(A[an],t),(i-2.5)*-4.6)
+        cam((12,42,7),(0,0,-0.6),56); shot(os.path.join(OUT,name+".png"))

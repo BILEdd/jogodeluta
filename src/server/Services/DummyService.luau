@@ -1,12 +1,12 @@
 --!strict
--- Dummy R15 de treino: registra habilidades. Sem dano, empurrão ou ragdoll.
+-- Dummy R15 de treino: recebe os golpes. Leva dano e empurrão, nunca morre.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local StyleConfig = require(Shared.Config.StyleConfig)
-local Remotes = require(Shared.Remotes.PulsoRemotes)
 
 local DummyService = {}
 
@@ -17,14 +17,10 @@ local countLabel: TextLabel? = nil
 local fill: Frame? = nil
 local highlight: Highlight? = nil
 local hitStamp = 0
-
-local NAMES = {
-	M1 = "COMBO M1",
-	Skill1 = "PULSO RESSONANTE",
-	Skill2 = "ÓRBITA CONDUTORA",
-	Skill3 = "PASSO DE SOBRECARGA",
-	Skill4 = "COLAPSO ASTRAL",
-}
+local total = 0
+local MAX_HEALTH = 200
+local health = MAX_HEALTH
+local home: CFrame? = nil
 
 local function label(parent: Instance, y: number, h: number, size: number, color: Color3): TextLabel
 	local t = Instance.new("TextLabel")
@@ -70,14 +66,16 @@ end
 function DummyService.reset()
 	hits = 0
 	hitStamp += 1
+	total = 0
+	health = MAX_HEALTH
 	if statusLabel then
 		statusLabel.Text = "Pronto para treino"
 	end
 	if countLabel then
-		countLabel.Text = "Registros: 0"
+		countLabel.Text = ""
 	end
 	if fill then
-		fill.Size = UDim2.fromScale(0, 1)
+		fill.Size = UDim2.fromScale(1, 1)
 	end
 	if highlight then
 		highlight.Enabled = false
@@ -134,45 +132,54 @@ function DummyService.spawn(at: CFrame)
 
 	CollectionService:AddTag(model, "PulsoDummy")
 	dummy = model
+	home = root.CFrame
 	DummyService.reset()
 end
 
-function DummyService.register(player: Player, from: BasePart, ability: string, range: number)
+function DummyService.hit(player: Player, damage: number, knock: Vector3)
 	local model = dummy
 	local root = model and model:FindFirstChild("HumanoidRootPart")
-	if not (model and root and root:IsA("BasePart")) then
+	local start = home
+	if not (model and root and root:IsA("BasePart") and start) then
 		return
 	end
-	local delta = root.Position - from.Position
-	if delta.Magnitude > range then
-		return
-	end
-	-- a especial é em área; as outras exigem estar de frente
-	if ability ~= "Skill2" and ability ~= "Skill4" and delta.Magnitude > 1 and from.CFrame.LookVector:Dot(delta.Unit) < 0.35 then
-		return
-	end
-
 	hits += 1
 	hitStamp += 1
+	total += damage
+	health = math.max(0, health - damage)
 	local stamp = hitStamp
 	if statusLabel then
-		statusLabel.Text = `✦ {(NAMES :: any)[ability]} registrado ({math.floor(delta.Magnitude)} studs)`
+		statusLabel.Text = `{hits} acertos  •  {math.floor(total)} de dano`
 	end
 	if countLabel then
-		countLabel.Text = `Registros: {hits}  •  último: {player.DisplayName}`
+		countLabel.Text = `último: {player.DisplayName}`
 	end
 	if fill then
-		fill.Size = UDim2.fromScale(math.min(1, hits / 10), 1)
+		fill.Size = UDim2.fromScale(health / MAX_HEALTH, 1)
 	end
 	if highlight then
 		highlight.Enabled = true
 	end
+
+	-- empurrão limitado; o dummy volta ao lugar depois
+	local push = knock * Vector3.new(1, 0, 1) * 0.08
+	local lift = math.min(knock.Y * 0.06, 3)
+	TweenService:Create(root, TweenInfo.new(0.12, Enum.EasingStyle.Quad), { CFrame = start + push + Vector3.new(0, lift, 0) }):Play()
 	task.delay(0.45, function()
 		if hitStamp == stamp and highlight then
 			highlight.Enabled = false
 		end
 	end)
-	Remotes.get("Event"):FireAllClients("DummyHit", model, { ability = ability })
+	task.delay(0.9, function()
+		if hitStamp == stamp then
+			TweenService:Create(root, TweenInfo.new(0.35), { CFrame = start }):Play()
+		end
+	end)
+	task.delay(3, function()
+		if hitStamp == stamp then
+			DummyService.reset()
+		end
+	end)
 end
 
 function DummyService.defaultSpot(): CFrame

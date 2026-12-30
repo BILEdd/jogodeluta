@@ -32,6 +32,10 @@ function StyleService.equip(player: Player): boolean
 		return false
 	end
 	equipped[player] = true
+	local humanoid = character:FindFirstChildOfClass("Humanoid") :: Humanoid
+	if not character:GetAttribute("BaseSpeed") then
+		character:SetAttribute("BaseSpeed", humanoid.WalkSpeed)
+	end
 	character:SetAttribute("PulsoEquipped", true)
 	return true
 end
@@ -42,6 +46,12 @@ function StyleService.unequip(player: Player)
 	if character then
 		character:SetAttribute("PulsoEquipped", false)
 		GloveBuilder.detach(character)
+		character:SetAttribute("Blocking", false)
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		local base = character:GetAttribute("BaseSpeed")
+		if humanoid and type(base) == "number" then
+			humanoid.WalkSpeed = base
+		end
 	end
 end
 

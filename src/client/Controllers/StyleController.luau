@@ -1,84 +1,74 @@
 --!strict
 local Players = game:GetService("Players")
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local StyleConfig = require(Shared.Config.StyleConfig)
-local CombatConfig = require(Shared.Config.CombatConfig)
+local AnimationData = require(Shared.Config.AnimationData)
 local Remotes = require(Shared.Remotes.PulsoRemotes)
 
 local Client = script.Parent.Parent
 local AnimationController = require(Client.Controllers.AnimationController)
 local CutsceneController = require(Client.Controllers.CutsceneController)
 local VFX = require(Client.Effects.VFX)
-local HUD = require(Client.UI.CombatHUD)
+local HUD = require(Client.UI.HUD)
 local SelectionScreen = require(Client.UI.SelectionScreen)
 
 local StyleController = {}
 local player = Players.LocalPlayer
 local request: RemoteEvent
+
 local equipped = false
 local awakened = false
+local charging = false
+local attacking = false
+local chargeConfirmed = false -- o servidor aceitou a carga
 local blocking = false
+local auras: { [Model]: () -> () } = {}
+local serial: { [Model]: number } = {} -- invalida efeitos agendados
 
-local function send(action: string, payload: any?)
-	request:FireServer(action, payload)
+local function send(action: string)
+	request:FireServer(action)
 end
 
-local function dashDirection(): string
-	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if not (humanoid and root) then return "Forward" end
-	local move = humanoid.MoveDirection
-	if move.Magnitude < 0.1 then return "Forward" end
-	local localMove = root.CFrame:VectorToObjectSpace(move.Unit)
-	if math.abs(localMove.X) > math.abs(localMove.Z) then
-		return if localMove.X > 0 then "Right" else "Left"
-	end
-	return if localMove.Z < 0 then "Forward" else "Back"
+local function bump(character: Model): number
+	serial[character] = (serial[character] or 0) + 1
+	return serial[character]
 end
 
-local function doDash()
-	if equipped then send("Dash", { direction = dashDirection() }) end
-end
-
-local function doPress(name: string)
-	if not equipped then return end
-	if name == "M1" then
-		send("M1", { jumpHeld = UserInputService:IsKeyDown(Enum.KeyCode.Space) })
-	elseif name == "Block" then
-		blocking = true
-		send("BlockStart")
-	elseif name == "Skill1" or name == "Skill2" or name == "Skill3" or name == "Skill4" then
-		send(name)
-	end
-end
-
-local function doRelease(name: string)
-	if name == "Block" and blocking then
-		blocking = false
-		send("BlockEnd")
-	end
-end
-
-local function playImpact(character: Model, delayTime: number, combo: number, variant: string)
+local function after(character: Model, delayTime: number, fn: () -> ())
+	local id = serial[character]
 	task.delay(delayTime, function()
-		if character.Parent then VFX.combatImpact(character, combo, variant) end
+		if serial[character] == id and character.Parent and character:GetAttribute("PulsoEquipped") then
+			fn()
+		end
 	end)
+end
+
+local function handPosition(character: Model): Vector3
+	local hand = character:FindFirstChild("RightHand")
+	return if hand and hand:IsA("BasePart") then hand.Position else character:GetPivot().Position
 end
 
 local events: { [string]: (Model, any, boolean) -> () } = {}
 
 function events.Equip(character, _, mine)
+	bump(character)
 	AnimationController.play(character, "Equip")
-	local base = require(Shared.Config.AnimationData)
-	task.delay(base.Equip.markers.ignite, function()
-		if character.Parent then VFX.ignite(character) end
+	local marks = AnimationData.Equip.markers
+	after(character, marks.ignite, function()
+		VFX.ignite(character)
 	end)
-	task.delay(base.Equip.markers.burst, function()
-		if character.Parent then VFX.ignite(character) end
+	after(character, marks.burst, function()
+		local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root then
+			VFX.shockwave(root.Position, 9, 0.6, Color3.fromRGB(150, 90, 255))
+			VFX.ring(CFrame.new(root.Position - Vector3.new(0, 2.6, 0)), 1, 9, 0.7, Color3.fromRGB(60, 230, 255), 0.3)
+		end
+		VFX.ignite(character)
 	end)
 	if mine and not awakened then
 		awakened = true
@@ -86,155 +76,345 @@ function events.Equip(character, _, mine)
 	end
 end
 
-function events.Unequip(character)
+local function impulse(character: Model, velocity: Vector3, duration: number)
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if not (root and root:IsA("BasePart")) then
+		return
+	end
+	local start = os.clock()
+	local conn: RBXScriptConnection
+	conn = RunService.PreSimulation:Connect(function()
+		if os.clock() - start >= duration or not root.Parent then
+			conn:Disconnect()
+			return
+		end
+		root.AssemblyLinearVelocity = Vector3.new(velocity.X, root.AssemblyLinearVelocity.Y, velocity.Z)
+	end)
+end
+
+local function forward(character: Model): Vector3
+	return character:GetPivot().LookVector * Vector3.new(1, 0, 1)
+end
+
+local function shake(strength: number)
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		return
+	end
+	local start = os.clock()
+	local conn: RBXScriptConnection
+	conn = RunService.RenderStepped:Connect(function()
+		local left = 1 - (os.clock() - start) / 0.25
+		if left <= 0 then
+			conn:Disconnect()
+			humanoid.CameraOffset = Vector3.zero
+			return
+		end
+		humanoid.CameraOffset = Vector3.new(math.random() - 0.5, math.random() - 0.5, 0) * strength * left
+	end)
+end
+
+function events.Unequip(character, _, mine)
+	bump(character)
 	AnimationController.stop(character)
-	if character == player.Character then
-		blocking = false
+	if mine then
+		charging, attacking, blocking = false, false, false
+		HUD.charge(false)
 		CutsceneController.stop()
 	end
 end
 
-function events.M1(character, data)
-	local animation = if type(data.animation) == "string" then data.animation else "M1_1"
-	AnimationController.play(character, animation)
-	VFX.trail(character, 0.28)
-	playImpact(character, data.hitAt or 0.14, data.combo or 1, data.variant or "Normal")
-end
-
-function events.BlockStart(character)
-	AnimationController.play(character, "Block", "Block")
-	if character == player.Character then blocking = true end
-	VFX.block(character)
-end
-
-function events.BlockEnd(character)
-	AnimationController.play(character, "Recovery")
-	if character == player.Character then blocking = false end
-end
-
-function events.Dash(character, data)
-	local direction = data.direction or "Forward"
-	AnimationController.play(character, "Dash" .. direction)
-	VFX.dash(character, direction)
-end
-
-function events.Skill(character, data, mine)
-	local skillId = tostring(data.skill or "Skill1")
-	local animation = data.animation or skillId
-	AnimationController.play(character, animation)
-	VFX.trail(character, 0.42)
-	VFX.skillStart(character, skillId)
-	task.delay(data.hitAt or 0.3, function()
-		if character.Parent then VFX.skill(character, skillId) end
+function events.Pulse(character, data, mine)
+	bump(character)
+	local combo = data.combo
+	local name = "Pulse" .. combo
+	local limbName = if combo == 4 then "RightFoot" elseif combo == 2 then "RightHand" else "LeftHand"
+	AnimationController.play(character, name)
+	VFX.trail(character, AnimationData[name].length * 0.7, limbName)
+	after(character, AnimationData[name].markers.impact, function()
+		VFX.swing(character, combo)
 	end)
 	if mine then
-		HUD.flash(skillId)
-		if skillId == "Skill4" then CutsceneController.play("Especial") end
+		HUD.flash("Pulse")
+		impulse(character, forward(character) * 14, 0.1)
 	end
 end
 
-function events.Hit(character)
-	AnimationController.play(character, "HitReact")
+function events.ChargeStart(character, _, mine)
+	local id = bump(character)
+	AnimationController.play(character, "Charge", nil, true)
+	VFX.gather(function()
+		return handPosition(character)
+	end, StyleConfig.ChargeMax, function()
+		return serial[character] == id and character.Parent ~= nil
+	end)
+	if mine then
+		chargeConfirmed = true
+		HUD.flash("Charge")
+	end
+end
+
+function events.ChargeCancel(character, _, mine)
+	bump(character)
+	AnimationController.play(character, "Recovery")
+	if mine then
+		charging = false
+		HUD.charge(false)
+	end
+end
+
+local function lunge(character: Model, name: string, mine: boolean)
+	bump(character)
+	AnimationController.play(character, name)
+	VFX.trail(character, 0.45, "RightHand")
+	if mine then
+		charging = false
+		HUD.charge(false)
+		after(character, 0.1, function()
+			impulse(character, forward(character) * 38, 0.12)
+		end)
+	end
+end
+
+function events.Release(character, _, mine)
+	lunge(character, "Release", mine)
+end
+
+function events.BlackFlash(character, _, mine)
+	lunge(character, "BlackFlash", mine)
+end
+
+function events.Special(character, _, mine)
+	bump(character)
+	AnimationController.play(character, "Special")
+	local marks = AnimationData.Special.markers
+	for i = 1, 8 do
+		after(character, marks["h" .. i] - 0.05, function()
+			local combo = if i % 2 == 0 then 1 else 2
+			VFX.trail(character, 0.12, if combo == 2 then "RightHand" else "LeftHand")
+			VFX.swing(character, combo)
+		end)
+	end
+	after(character, marks.rise, function()
+		VFX.specialRise(character)
+		VFX.trail(character, 0.5, "RightHand")
+	end)
+	after(character, marks.impact, function()
+		VFX.specialImpact(character)
+	end)
+	if mine then
+		HUD.flash("Special")
+		CutsceneController.play("Especial")
+	end
+end
+
+function events.Dash(character, _, mine)
+	bump(character)
+	AnimationController.play(character, "Dash")
+	VFX.trail(character, 0.3, "LeftHand")
+	VFX.trail(character, 0.3, "RightHand")
 	local root = character:FindFirstChild("HumanoidRootPart")
 	if root and root:IsA("BasePart") then
-		VFX.burst(root.Position, Color3.fromRGB(92, 229, 239), 16, 0.45, 10)
+		VFX.ring(CFrame.new(root.Position - Vector3.new(0, 2.6, 0)), 1, 5, 0.3, Color3.fromRGB(60, 230, 255), 0.25)
+	end
+	if mine then
+		HUD.flash("Dash")
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		local direction = if humanoid and humanoid.MoveDirection.Magnitude > 0.1 then humanoid.MoveDirection else forward(character)
+		impulse(character, direction.Unit * 75, 0.2)
 	end
 end
 
-function events.Blocked(character)
-	VFX.block(character)
+function events.Hit(victim, data)
+	local root = victim:FindFirstChild("HumanoidRootPart")
+	if not (root and root:IsA("BasePart")) then
+		return
+	end
+	local mineAttack = data.attacker == player.Character
+	local mineVictim = victim == player.Character
+	VFX.hit(root.Position + Vector3.new(0, 0.6, 0), data.kind, data.damage, data.blocked)
+	if not data.blocked then
+		local isDummy = CollectionService:HasTag(victim, "PulsoDummy")
+		if mineVictim then
+			bump(victim) -- cancela efeitos agendados do golpe interrompido
+			charging = false
+			HUD.charge(false)
+			root.AssemblyLinearVelocity = data.knock
+			impulse(victim, data.knock, 0.16)
+		end
+		AnimationController.play(victim, if isDummy then "DummyReact" else "Hit")
+	end
+	if mineAttack or mineVictim then
+		local heavy = data.kind == "Flash" or data.kind == "Upper" or data.kind == "Pulse4" or data.kind == "Echo"
+		shake(if heavy then 1.2 else 0.3)
+		if data.attacker then
+			AnimationController.freeze(data.attacker, if data.kind == "Flash" then 0.18 elseif heavy then 0.09 else 0.04)
+		end
+	end
 end
 
-function events.DummyHit(model)
-	AnimationController.play(model, "DummyReact")
-	local root = model:FindFirstChild("HumanoidRootPart")
-	if root and root:IsA("BasePart") then
-		VFX.combatImpact(model, 1, "Normal")
+local function press(ability: string)
+	if not equipped then
+		return
+	end
+	if ability == "Pulse" then
+		if attacking then
+			return
+		end
+		attacking = true
+		task.spawn(function()
+			while attacking and equipped do
+				send("Pulse")
+				task.wait(0.1)
+			end
+		end)
+	elseif ability == "Charge" then
+		charging, chargeConfirmed = true, false
+		HUD.charge(true)
+		send("ChargeStart")
+	elseif ability == "Block" then
+		blocking = true
+		send("BlockStart")
+	else
+		send(ability)
+	end
+end
+
+local function release(ability: string)
+	if ability == "Pulse" then
+		attacking = false
+	elseif ability == "Charge" and charging then
+		charging = false
+		HUD.charge(false)
+		send("ChargeRelease")
+	elseif ability == "Block" and blocking then
+		blocking = false
+		send("BlockEnd")
+	end
+end
+
+local function localScene(scene: string, animation: string?)
+	local character = player.Character
+	if not (equipped and character) then
+		return
+	end
+	if CutsceneController.play(scene) and animation then
+		AnimationController.play(character, animation)
+		if animation == "Equip" then
+			after(character, AnimationData.Equip.markers.ignite, function()
+				VFX.ignite(character)
+			end)
+		end
+	end
+end
+
+local function resetAuras()
+	for character, destroy in auras do
+		destroy()
+		auras[character] = nil
 	end
 end
 
 local function action(name: string)
-	if name == "Dash" then
-		doDash()
-	elseif name == "Panel" then
+	if name == "Panel" then
 		HUD.togglePanel()
 	elseif name == "Demo" then
-		CutsceneController.play("Demonstracao")
+		localScene("Demonstracao", nil)
+	elseif name == "Awaken" then
+		localScene("Despertar", "Equip")
 	elseif name == "Unequip" then
 		send("Unequip")
+	elseif name == "Quality" then
+		VFX.quality = if VFX.quality == "Alta" then "Baixa" else "Alta"
+		HUD.setQualityText(VFX.quality)
+		resetAuras() -- recriadas com a nova qualidade
 	end
 end
 
 function StyleController.start()
 	request = Remotes.get("Request")
-	if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then VFX.quality = "Baixa" end
+	if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
+		VFX.quality = "Baixa"
+	end
 
-	HUD.init({ press = doPress, release = doRelease, action = action })
-	SelectionScreen.init(function() send("Equip") end)
+	HUD.init({ press = press, release = release, action = action })
+	HUD.setQualityText(VFX.quality)
+	SelectionScreen.init(function()
+		send("Equip")
+	end)
 	AnimationController.start()
 
 	Remotes.get("Event").OnClientEvent:Connect(function(kind: string, character: Model?, data: any)
 		local handler = events[kind]
-		if handler and character then handler(character, data or {}, character == player.Character) end
+		if handler and character then
+			handler(character, data, character == player.Character)
+		end
 	end)
 
 	Remotes.get("State").OnClientEvent:Connect(function(state)
-		equipped = state.equipped == true
+		equipped = state.equipped
+		if state.reason and charging and not chargeConfirmed then
+			charging = false
+			HUD.charge(false)
+		end
 		HUD.update(state)
 		SelectionScreen.equipped(equipped)
-		if not equipped then blocking = false end
 	end)
 
 	UserInputService.InputBegan:Connect(function(input, processed)
-		if processed then return end
+		if processed then
+			return
+		end
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
-			doPress("M1")
-		elseif input.KeyCode == CombatConfig.Input.Block then
-			doPress("Block")
-		elseif input.KeyCode == CombatConfig.Input.Dash then
-			doDash()
-		elseif input.KeyCode == Enum.KeyCode.One then
-			doPress("Skill1")
-		elseif input.KeyCode == Enum.KeyCode.Two then
-			doPress("Skill2")
-		elseif input.KeyCode == Enum.KeyCode.Three then
-			doPress("Skill3")
-		elseif input.KeyCode == Enum.KeyCode.Four then
-			doPress("Skill4")
-		elseif input.KeyCode == CombatConfig.Gamepad.M1 then
-			doPress("M1")
-		elseif input.KeyCode == CombatConfig.Gamepad.Block then
-			doPress("Block")
-		elseif input.KeyCode == CombatConfig.Gamepad.Dash then
-			doDash()
-		elseif input.KeyCode == CombatConfig.Gamepad.Skill1 then
-			doPress("Skill1")
-		elseif input.KeyCode == CombatConfig.Gamepad.Skill2 then
-			doPress("Skill2")
-		elseif input.KeyCode == CombatConfig.Gamepad.Skill3 then
-			doPress("Skill3")
-		elseif input.KeyCode == CombatConfig.Gamepad.Skill4 then
-			doPress("Skill4")
-		elseif input.KeyCode == CombatConfig.Input.Equip then
-			if equipped then send("Unequip") else SelectionScreen.show(true) end
-		elseif input.KeyCode == CombatConfig.Input.Panel and equipped then
-			HUD.togglePanel()
-		elseif input.KeyCode == StyleConfig.Keys.Demo and equipped then
-			CutsceneController.play("Demonstracao")
+			press("Pulse")
+		end
+		for _, ability in StyleConfig.Order do
+			local key = (StyleConfig.Abilities :: any)[ability].key
+			if key and input.KeyCode == key then
+				press(ability)
+			end
+		end
+		if input.KeyCode == StyleConfig.Keys.Equip then
+			if equipped then
+				send("Unequip")
+			else
+				SelectionScreen.show(not SelectionScreen.isOpen())
+			end
+		elseif input.KeyCode == StyleConfig.Keys.Panel and equipped then
+			action("Panel")
+		elseif input.KeyCode == StyleConfig.Keys.Demo then
+			action("Demo")
 		end
 	end)
-
 	UserInputService.InputEnded:Connect(function(input)
-		if input.KeyCode == CombatConfig.Input.Block or input.KeyCode == CombatConfig.Gamepad.Block then
-			doRelease("Block")
+		if input.UserInputType == Enum.UserInputType.MouseButton1 then
+			release("Pulse")
+		elseif input.KeyCode == StyleConfig.Abilities.Charge.key then
+			release("Charge")
+		elseif input.KeyCode == StyleConfig.Abilities.Block.key then
+			release("Block")
 		end
 	end)
 
-	player.CharacterAdded:Connect(function()
-		blocking = false
-		equipped = false
-		task.delay(0.4, function() send("Sync") end)
+	-- cria/remove auras conforme o atributo replicado (vale para quem entrou depois)
+	RunService.Heartbeat:Connect(function()
+		for _, other in Players:GetPlayers() do
+			local character = other.Character
+			if character and character:GetAttribute("PulsoEquipped") and not auras[character] then
+				auras[character] = VFX.aura(character)
+			end
+		end
+		for character, destroy in auras do
+			if not character.Parent or not character:GetAttribute("PulsoEquipped") or not character:FindFirstChild("PulsoAstralGlove") then
+				destroy()
+				auras[character] = nil
+				if not character.Parent then
+					serial[character] = nil
+				end
+			end
+		end
 	end)
+
 	send("Sync")
 end
 

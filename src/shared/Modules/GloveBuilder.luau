@@ -1,96 +1,121 @@
 --!strict
--- Monta a manopla cosmética no rig R15. Malhas Blender têm prioridade; fallback mantém o preview.
+-- Monta a luva no personagem. Usa os meshes do Blender se existirem em
+-- ReplicatedStorage.PulsoAstralAssets.LuvaAstral; senão monta com Parts (mesmas medidas).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
 local Config = script.Parent.Parent.Config
 local GloveData = require(Config.GloveData)
 local EffectsConfig = require(Config.EffectsConfig)
 
 local GloveBuilder = {}
 GloveBuilder.ModelName = "PulsoAstralGlove"
+
+-- medidas de referência usadas na modelagem
 local REF_HAND = Vector3.new(1, 0.35, 1)
 local REF_FOREARM = Vector3.new(1, 1.05, 1)
 
-local MATERIALS = {
-	Couro = Enum.Material.SmoothPlastic,
-	CouroEscuro = Enum.Material.SmoothPlastic,
-	AcoGasto = Enum.Material.Metal,
-	AcoClaro = Enum.Material.Metal,
-	Linho = Enum.Material.Fabric,
-	Vermelho = Enum.Material.Fabric,
-	Bronze = Enum.Material.Metal,
-}
-
-local function imported(name: string): BasePart?
+local function assetFolder(): Instance?
 	local assets = ReplicatedStorage:FindFirstChild("PulsoAstralAssets")
-	local model = assets and assets:FindFirstChild("LuvaAstral")
-	local found = model and model:FindFirstChild(name, true)
-	if found and found:IsA("BasePart") then return found end
-	return nil
+	return assets and assets:FindFirstChild("LuvaAstral")
 end
 
-local function makePart(d: any, scale: number): BasePart
-	local source = imported(d.name)
-	local part: BasePart
-	if source then
-		part = source:Clone()
-		part.Size = d.bbox * scale
-	else
-		local p = Instance.new("Part")
-		if d.shape == "sphere" or d.shape == "capsule" then
-			p.Shape = Enum.PartType.Ball
-		elseif d.shape == "cylinder" or d.shape == "torus" then
-			p.Shape = Enum.PartType.Cylinder
-		else
-			p.Shape = Enum.PartType.Block
-		end
-		p.Size = d.size * scale
-		part = p
-	end
+local function imported(name: string): BasePart?
+	local model = assetFolder()
+	local found = model and model:FindFirstChild(name, true)
+	return if found and found:IsA("BasePart") then found else nil
+end
 
-	local color = (EffectsConfig.Colors :: any)[d.mat] or EffectsConfig.Colors.AcoGasto
-	part.Name = d.name
-	part.Color = color
-	part.Material = (MATERIALS :: any)[d.mat] or Enum.Material.Metal
-	part.Reflectance = if d.mat == "AcoClaro" or d.mat == "Bronze" then 0.08 else 0
+-- só usa os meshes se TODOS tiverem sido importados
+local function useMeshes(): boolean
+	for _, d in GloveData.Meshes do
+		if not imported(d.name) then
+			return false
+		end
+	end
+	return true
+end
+
+local function style(part: BasePart, name: string, mat: string)
+	local glow = mat == "Ciano" or mat == "Violeta"
+	part.Name = name
+	part.Color = (EffectsConfig.Colors :: any)[mat]
+	part.Material = if glow then Enum.Material.Neon
+		elseif mat == "Couro" or mat == "Faixa" then Enum.Material.Fabric
+		else Enum.Material.Metal
+	part.Reflectance = if mat == "Ouro" then 0.18 else 0
 	part.Anchored = false
 	part.CanCollide = false
 	part.CanQuery = false
 	part.CanTouch = false
 	part.Massless = true
-	part.CastShadow = true
-	return part
+	part.CastShadow = not glow
 end
 
-local function weld(part: BasePart, target: BasePart, offset: CFrame)
-	part.CFrame = target.CFrame * offset
-	local joint = Instance.new("Weld")
-	joint.Part0 = target
-	joint.Part1 = part
-	joint.C0 = offset
-	joint.Parent = part
+-- devolve a peça e o deslocamento (já em escala) em relação à mão/antebraço
+local function makePart(d: any, scale: number, mesh: boolean): (BasePart, CFrame)
+	local part: BasePart
+	local offset = CFrame.new(d.pos * scale)
+	if mesh then
+		part = (imported(d.name) :: BasePart):Clone()
+		part.Size = d.size * scale
+	else
+		local p = Instance.new("Part")
+		p.Shape = if d.shape == "sphere" then Enum.PartType.Ball
+			elseif d.shape == "cyl" then Enum.PartType.Cylinder
+			else Enum.PartType.Block
+		p.Size = d.size * scale
+		part = p
+		offset *= CFrame.Angles(math.rad(d.rot.X), math.rad(d.rot.Y), math.rad(d.rot.Z))
+	end
+	style(part, d.name, d.mat)
+	return part, offset
 end
 
+local function weld(part: BasePart, to: BasePart, offset: CFrame)
+	part.CFrame = to.CFrame * offset
+	local w = Instance.new("Weld")
+	w.Part0 = to
+	w.Part1 = part
+	w.C0 = offset
+	w.Parent = part
+end
+
+local function limb(character: Model, side: string, on: string): BasePart?
+	local prefix = if side == "D" then "Right" else "Left"
+	local found = character:FindFirstChild(prefix .. (if on == "H" then "Hand" else "LowerArm"))
+	return if found and found:IsA("BasePart") then found else nil
+end
+
+-- Cria o PAR de luvas no personagem (precisa ser R15).
 function GloveBuilder.attach(character: Model): Model?
-	local hand = character:FindFirstChild("RightHand")
-	local forearm = character:FindFirstChild("RightLowerArm")
-	if not (hand and forearm and hand:IsA("BasePart") and forearm:IsA("BasePart")) then return nil end
+	for _, side in { "D", "E" } do
+		if not (limb(character, side, "H") and limb(character, side, "F")) then
+			return nil
+		end
+	end
 	GloveBuilder.detach(character)
 
 	local model = Instance.new("Model")
 	model.Name = GloveBuilder.ModelName
-	for _, definition in GloveData do
-		local isHand = definition.on == "H"
-		local base = if isHand then hand else forearm
-		local reference = if isHand then REF_HAND else REF_FOREARM
-		local scale = base.Size.X / reference.X
-		local part = makePart(definition, scale)
-		local offset = CFrame.new(definition.pos * scale)
-		if not imported(definition.name) then
-			local r = definition.rot
-			offset *= CFrame.Angles(math.rad(r.X), math.rad(r.Y), math.rad(r.Z))
-		end
+	local mesh = useMeshes()
+	for _, d in if mesh then GloveData.Meshes else GloveData.Parts :: any do
+		local base = limb(character, d.side, d.on) :: BasePart
+		local ref = if d.on == "H" then REF_HAND else REF_FOREARM
+		local part, offset = makePart(d, base.Size.X / ref.X, mesh)
 		weld(part, base, offset)
 		part.Parent = model
+	end
+
+	for _, name in { "Nucleo", "Nucleo_E" } do
+		local core = model:FindFirstChild(name)
+		if core then
+			local light = Instance.new("PointLight")
+			light.Name = "CoreLight"
+			light.Color = EffectsConfig.Colors.Ciano
+			light.Range = 7
+			light.Brightness = 1.2
+			light.Parent = core
+		end
 	end
 	model.Parent = character
 	return model
@@ -98,17 +123,21 @@ end
 
 function GloveBuilder.detach(character: Model)
 	local old = character:FindFirstChild(GloveBuilder.ModelName)
-	if old then old:Destroy() end
+	if old then
+		old:Destroy()
+	end
 end
 
+-- cópia ancorada do par para ViewportFrame (interface)
 function GloveBuilder.preview(): Model
 	local model = Instance.new("Model")
-	for _, definition in GloveData do
-		local part = makePart(definition, 1)
-		local forearmOffset = if definition.on == "F" then Vector3.new(0, 0.6, 0) else Vector3.zero
-		local r = definition.rot
+	local mesh = useMeshes()
+	for _, d in if mesh then GloveData.Meshes else GloveData.Parts :: any do
+		local part, offset = makePart(d, 1, mesh)
+		local x = if d.side == "D" then 0.95 else -0.95
+		local y = if d.on == "F" then 0.6 else 0
 		part.Anchored = true
-		part.CFrame = CFrame.new(definition.pos + forearmOffset) * CFrame.Angles(math.rad(r.X), math.rad(r.Y), math.rad(r.Z))
+		part.CFrame = CFrame.new(x, y, 0) * offset
 		part.Parent = model
 	end
 	return model

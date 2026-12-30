@@ -17,24 +17,24 @@ local V = Vector3.new
 
 local SCENES: { [string]: { Shot } } = {
 	Despertar = {
-		shot(1.0, V(1, 2, -13), V(2, 1.4, -8), "body", 55, 50, "DESPERTAR"),
-		shot(0.9, V(4.2, 0.6, -3.6), V(3.4, 0.4, -2.8), "hand", 40, 30, nil, true),
-		shot(0.6, V(5.4, 1.6, -3.8), V(4.8, 1.3, -3.2), "hand", 34, 28, "a braçadeira desperta"),
-		shot(1.1, V(-3, -1.2, -7), V(-1, -0.6, -9), "body", 62, 70, "MANOPLA DE RUA", true),
+		shot(0.8, V(1, 2, -12), V(2, 1.4, -8), "body", 55, 50, "DESPERTAR"),
+		shot(0.55, V(3.6, 0.8, -4.2), V(2.6, 0.7, -3.4), "body", 42, 32, "os punhos se chocam", true),
+		shot(0.45, V(-3.4, 1, -4), V(-3, 1, -3.6), "body", 40, 36, nil, true),
+		shot(0.8, V(-3, -1.4, -7), V(-1, -0.8, -9), "body", 62, 70, "PULSO ASTRAL", true),
 	},
 	Demonstracao = {
 		shot(2.2, V(7, 3, -9), V(-7, 2, -9), "body", 55, 55, "DEMONSTRAÇÃO"),
-		shot(1.8, V(4.5, 1.2, -1.8), V(3.8, -0.4, -2.6), "hand", 34, 28, "couro e placas de aço", true),
-		shot(1.8, V(5, 0.5, 2.5), V(4, 0.2, -1), "hand", 30, 36, "costuras e rebites", true),
-		shot(2.0, V(0, 9, -8), V(0, 3, -12), "body", 65, 55, "impacto seco", true),
+		shot(1.8, V(4.5, 1.2, -1.8), V(3.8, -0.4, -2.6), "hand", 34, 28, "placas articuladas", true),
+		shot(1.8, V(5, 0.5, 2.5), V(4, 0.2, -1), "hand", 30, 36, "núcleo e módulos", true),
+		shot(2.0, V(0, 9, -8), V(0, 3, -12), "body", 65, 55, "energia expressiva", true),
 		shot(1.8, V(-6, -1.6, -6), V(-3, -1.6, -7), "head", 60, 48, nil, true),
 	},
 	Especial = {
-		shot(0.9, V(-4, -1.6, -7), V(-3, -1.8, -6), "body", 60, 48, "SEQUÊNCIA FINAL"),
-		shot(0.65, V(5.6, 2.2, -5), V(4.8, 2.6, -4.2), "hand", 38, 32, nil, true),
-		shot(1.25, V(9, 1, -2), V(5, 7, 8), "body", 55, 72, nil, true),
-		shot(0.55, V(2.6, 2, -8), V(2, 1.9, -6.8), "head", 40, 32, nil, true),
-		shot(1.15, V(5, 3, -11), V(8, 6, -16), "body", 56, 64, nil, true),
+		shot(0.65, V(-4, -1.4, -7), V(-3, -1.6, -6), "body", 58, 46, "RAJADA ASTRAL"),
+		shot(0.65, V(9, 1.5, -2), V(8, 1, -4), "body", 55, 50, nil, true),
+		shot(0.6, V(-7, 2.5, -7), V(-6, 1.5, -5), "body", 52, 46, nil, true),
+		shot(0.45, V(3, -1.8, -6), V(2.4, -2, -5), "head", 46, 38, nil, true),
+		shot(1.0, V(7, -1, -8), V(9, 2, -11), "body", 58, 68, nil, true),
 	},
 }
 
@@ -70,15 +70,15 @@ local function overlay(): (ScreenGui, TextLabel, TextButton)
 	text.TextScaled = true
 	text.TextXAlignment = Enum.TextXAlignment.Left
 	text.TextColor3 = Color3.fromRGB(245, 250, 255)
-	text.TextStrokeColor3 = Color3.fromRGB(139, 43, 37)
+	text.TextStrokeColor3 = Color3.fromRGB(90, 40, 190)
 	text.TextStrokeTransparency = 0.2
 	text.Parent = gui
 	local skip = Instance.new("TextButton")
 	skip.AnchorPoint = Vector2.new(1, 0.5)
 	skip.Position = UDim2.fromScale(0.97, 0.95)
 	skip.Size = UDim2.fromOffset(180, 36)
-	skip.BackgroundColor3 = Color3.fromRGB(39, 36, 32)
-	skip.TextColor3 = Color3.fromRGB(190, 158, 112)
+	skip.BackgroundColor3 = Color3.fromRGB(34, 37, 48)
+	skip.TextColor3 = Color3.fromRGB(222, 184, 105)
 	skip.Font = Enum.Font.GothamBold
 	skip.TextSize = 14
 	skip.Text = "PULAR  [Backspace]"

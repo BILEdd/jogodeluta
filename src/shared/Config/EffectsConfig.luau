@@ -1,32 +1,24 @@
 --!strict
--- Direção visual urbana: concreto, couro gasto, aço escurecido, tecido cru e vermelho oxidado.
 local EffectsConfig = {
 	Colors = {
-		Asfalto = Color3.fromRGB(28, 29, 31),
-		Grafite = Color3.fromRGB(48, 45, 41),
-		Couro = Color3.fromRGB(104, 61, 37),
-		CouroEscuro = Color3.fromRGB(48, 30, 22),
-		AcoGasto = Color3.fromRGB(78, 79, 76),
-		AcoClaro = Color3.fromRGB(145, 139, 126),
-		Linho = Color3.fromRGB(190, 178, 153),
-		Papel = Color3.fromRGB(239, 229, 207),
-		Vermelho = Color3.fromRGB(139, 43, 37),
-		Bronze = Color3.fromRGB(139, 99, 57),
-		Poeira = Color3.fromRGB(134, 123, 107),
-		TintaVermelha = Color3.fromRGB(124, 38, 34),
-		-- Aliases mantidos para módulos antigos ainda presentes no projeto.
-		Ciano = Color3.fromRGB(239, 229, 207),
-		Violeta = Color3.fromRGB(139, 43, 37),
-		Ouro = Color3.fromRGB(139, 99, 57),
-		Branco = Color3.fromRGB(239, 229, 207),
+		Grafite = Color3.fromRGB(34, 37, 48),
+		Ciano = Color3.fromRGB(60, 230, 255),
+		Violeta = Color3.fromRGB(150, 90, 255),
+		Ouro = Color3.fromRGB(222, 184, 105),
+		Branco = Color3.fromRGB(245, 250, 255),
+		Couro = Color3.fromRGB(24, 22, 30),
+		Faixa = Color3.fromRGB(208, 200, 182),
+		Preto = Color3.fromRGB(6, 4, 10),
+		Vermelho = Color3.fromRGB(255, 30, 60),
 	},
 	Quality = {
-		Alta = { particles = 1, segments = 18, flashes = true, highlight = false, lines = 18, filaments = 0, ambient = 0 },
-		Baixa = { particles = 0.4, segments = 10, flashes = false, highlight = false, lines = 8, filaments = 0, ambient = 0 },
+		Alta = { particles = 1, segments = 28, flashes = true, highlight = true, lines = 26, ambient = 7 },
+		Baixa = { particles = 0.35, segments = 14, flashes = false, highlight = false, lines = 10, ambient = 2 },
 	},
 	Textures = {
 		Spark = "rbxasset://textures/particles/sparkles_main.dds",
 		Smoke = "rbxasset://textures/particles/smoke_main.dds",
 	},
 }
+
 return EffectsConfig
