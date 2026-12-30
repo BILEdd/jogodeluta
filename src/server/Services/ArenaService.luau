@@ -89,7 +89,7 @@ local function buildPillar(parent: Instance, center: Vector3, color: Color3, ind
 	lamp.Color = color
 	lamp.Range = 27
 	lamp.Brightness = 1.35
-	lamp.Parent = part(parent, "PillarLamp" .. index, Vector3.new(0.5, 0.5, 0.5), CFrame.new(base + Vector3.new(0, 17.9, 0)), color, Enum.Material.Neon)
+	lamp.Parent = detail(parent, "PillarLamp" .. index, Vector3.new(0.5, 0.5, 0.5), CFrame.new(base + Vector3.new(0, 17.9, 0)), color, Enum.Material.Neon)
 end
 
 local function applyLighting()
