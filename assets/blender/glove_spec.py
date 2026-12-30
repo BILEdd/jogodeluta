@@ -1,5 +1,5 @@
 """Manopla de Rua: manopla de couro, tecido e metal gasto.
-Peça cosmética de personagem. Todas as correntes/argolas são ornamentais e fixas."""
+Peça cosmética de personagem, sem mecanismos funcionais."""
 COURO = "Couro"
 COURO_ESCURO = "CouroEscuro"
 ACO = "AcoGasto"
