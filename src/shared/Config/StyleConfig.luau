@@ -1,43 +1,33 @@
 --!strict
 local StyleConfig = {
 	Name = "Pulso Astral",
-	Description = "Uma luva-foco que converte vontade em pulsos de energia expressiva.",
-
+	Description = "Um estilo de combate que canaliza energia por uma luva modular e um núcleo ressonante.",
 	EnergyMax = 100,
-	EnergyRegen = 9, -- por segundo
+	EnergyRegen = 10,
 
 	Abilities = {
-		Pulse = { name = "Pulso", key = Enum.KeyCode.Q, cost = 8, cooldown = 0.55,
-			text = "Sequência de três pulsos: estocada, varredura e ascensão." },
-		Charge = { name = "Carga Astral", key = Enum.KeyCode.E, cost = 28, cooldown = 3,
-			text = "Segure para concentrar energia no núcleo; solte para liberar." },
-		Special = { name = "Nova Interior", key = Enum.KeyCode.R, cost = 65, cooldown = 14,
-			text = "Habilidade especial cinematográfica com grande manifestação." },
+		Skill1 = { name = "Pulso Ressonante", key = Enum.KeyCode.One, cost = 10, cooldown = 5, text = "Pulso frontal rápido que abre a sequência." },
+		Skill2 = { name = "Órbita Condutora", key = Enum.KeyCode.Two, cost = 20, cooldown = 8, text = "Uma órbita energética se expande ao redor do usuário." },
+		Skill3 = { name = "Passo de Sobrecarga", key = Enum.KeyCode.Three, cost = 22, cooldown = 9, text = "Avanço curto com um rastro de energia." },
+		Skill4 = { name = "Colapso Astral", key = Enum.KeyCode.Four, cost = 55, cooldown = 24, text = "Sequência cinematográfica com uma grande expansão de energia." },
 	},
-	Order = { "Pulse", "Charge", "Special" },
-
-	ComboWindow = 1.4,
-	ChargeMin = 0.45,
-	ChargeMax = 2.5,
-	EquipLock = 3.0,
-
-	-- alcance usado apenas para REGISTRAR o acerto no dummy (sem dano)
-	Range = { Pulse = 18, Charge = 30, Special = 40 },
+	Order = { "Skill1", "Skill2", "Skill3", "Skill4" },
 
 	Keys = {
 		Equip = Enum.KeyCode.G,
+		Block = Enum.KeyCode.F,
+		Dash = Enum.KeyCode.Q,
 		Panel = Enum.KeyCode.H,
 		Demo = Enum.KeyCode.C,
 		Skip = Enum.KeyCode.Backspace,
 	},
 
 	Arena = {
-		Enabled = true, -- false = não cria arena, dummy continua sendo criado
-		Origin = Vector3.new(0, 1, 0), -- altura do piso
+		Enabled = true,
+		Origin = Vector3.new(0, 1, 0),
 		Size = 90,
 		TeleportOnSpawn = true,
 		AdjustLighting = true,
 	},
 }
-
 return StyleConfig
