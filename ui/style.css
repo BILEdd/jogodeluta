@@ -1,0 +1,9 @@
+/* Ajuste FOSCO do preset stud (sem neon). Só o que difere do preset. */
+:root { --glass: rgba(26,25,23,.84); --glass-card: rgba(26,25,23,.88); --ink:#121110; --stud-op:.5; --head-stud-op:.45;
+  --text-fill: linear-gradient(#f4efe6 55%, #d9d2c5); --gold:#c8ad7f; --sel:#d8c295; }
+.c-areia { --ol:#1c1710; --rim:#d9c7a3; --side:rgba(217,199,163,.35); --top:#b39c74; --mid:#9d875f; --bot:#8f7a55; --lip:#5e4e34; --lip2:#453924; --oc:#1f1a10; }
+.c-tijolo { --ol:#1d0d0a; --rim:#c79287; --side:rgba(199,146,135,.3); --top:#97594d; --mid:#81473d; --bot:#753f36; --lip:#4c261f; --lip2:#391b16; --oc:#24100c; }
+.c-slot { --ol:#121212; --rim:#8e8a83; --side:rgba(150,145,138,.28); --top:#5d5953; --mid:#4c4944; --bot:#43403b; --lip:#2b2926; --lip2:#1e1d1b; --oc:#111; }
+.ico { position:absolute; border:3px dashed rgba(244,239,230,.45); border-radius:12px; display:flex; align-items:center; justify-content:center; font:700 20px var(--font2); color:#d9d2c5; }
+.vazio { position:absolute; border:5px dashed #6d675e; border-radius:20px; background:rgba(26,25,23,.55); }
+.world { position:absolute; inset:0; background:linear-gradient(#8d99a3 0 55%, #6e6a63 55%); }

@@ -27,3 +27,7 @@ No Roblox Studio, abra o plugin Rojo e conecte ao servidor local.
 - `docs`: documentação de design e implementação.
 
 Scripts de combate que afetam o resultado da partida devem ser validados no servidor.
+
+## Antes de programar
+
+Leia [CLAUDE.md](CLAUDE.md): regras do projeto e como adicionar habilidades (há 2 vagas livres).
