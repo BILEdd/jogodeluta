@@ -107,6 +107,17 @@ function HUD.init(handlers: Callbacks)
 		DisplayOrder = 8, Enabled = false,
 	}, playerGui)
 	local root = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, gui)
+	local scale = make("UIScale", { Scale = 1 }, root)
+	local function resize()
+		local camera = workspace.CurrentCamera
+		if camera then
+			scale.Scale = math.clamp(math.min(camera.ViewportSize.X / 1150, camera.ViewportSize.Y / 700), 0.58, 1)
+		end
+	end
+	resize()
+	if workspace.CurrentCamera then
+		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(resize)
+	end
 
 	-- Identificação e energia em cartão compacto.
 	local status = make("Frame", {
@@ -145,7 +156,7 @@ function HUD.init(handlers: Callbacks)
 	local icons = { Skill1 = "✦", Skill2 = "◎", Skill3 = "➤", Skill4 = "✧" }
 	for _, skillId in { "Skill1", "Skill2", "Skill3", "Skill4" } do
 		local info = (CombatConfig.Skills :: any)[skillId]
-		local card = make("Frame", { Size = UDim2.fromOffset(118, 74), BackgroundColor3 = C.Panel, BorderSizePixel = 0 }, bar)
+		local card = make("Frame", { Size = UDim2.fromOffset(118, 74), BackgroundColor3 = C.Panel, BorderSizePixel = 0, Active = true }, bar)
 		corner(card, 10)
 		local stroke = make("UIStroke", { Color = C.Line, Transparency = 0.2, Thickness = 1 }, card)
 		local key = label(card, info.key.Name, 10, C.Gold, Enum.Font.GothamBold)
