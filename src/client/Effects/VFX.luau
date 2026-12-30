@@ -552,7 +552,6 @@ function VFX.skill(character: Model, skillId: string)
 		VFX.burst(center, C.Ciano, 35, 0.55, 15)
 	elseif skillId == "Skill3" then
 		importedMesh("FX_Skill3", CFrame.lookAt(hand.Position, hand.Position + root.CFrame.LookVector), 1.1, 0.45)
-		VFX.dash(character, "Forward")
 		VFX.shockwave(root.Position, 4.5, 0.3, C.Ciano)
 		VFX.scribbles(hand.Position, C.Violeta, 18, 4)
 	elseif skillId == "Skill4" then
