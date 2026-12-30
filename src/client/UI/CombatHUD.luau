@@ -19,11 +19,11 @@ local slots: { [string]: { cover: Frame, timer: TextLabel, stroke: UIStroke } } 
 local callbacks: Callbacks
 
 local C = {
-	Back = Color3.fromRGB(9, 13, 22), Panel = Color3.fromRGB(18, 25, 39),
-	PanelHi = Color3.fromRGB(27, 37, 54), Line = Color3.fromRGB(54, 83, 111),
-	Cyan = Color3.fromRGB(92, 229, 239), Purple = Color3.fromRGB(161, 117, 255),
-	White = Color3.fromRGB(239, 246, 255), Muted = Color3.fromRGB(142, 160, 183),
-	Gold = Color3.fromRGB(242, 198, 119),
+	Back = Color3.fromRGB(18, 17, 16), Panel = Color3.fromRGB(39, 36, 32),
+	PanelHi = Color3.fromRGB(57, 51, 44), Line = Color3.fromRGB(104, 83, 65),
+	Cyan = Color3.fromRGB(148, 45, 39), Purple = Color3.fromRGB(115, 55, 43),
+	White = Color3.fromRGB(239, 229, 207), Muted = Color3.fromRGB(168, 158, 141),
+	Gold = Color3.fromRGB(165, 125, 78),
 }
 local function make(className: string, props: { [string]: any }, parent: Instance): any
 	local item = Instance.new(className)
@@ -126,9 +126,9 @@ function HUD.init(handlers: Callbacks)
 	}, root)
 	corner(status, 12)
 	make("UIStroke", { Color = C.Line, Transparency = 0.18, Thickness = 1 }, status)
-	local title = label(status, "P U L S O   A S T R A L", 12, C.Cyan, Enum.Font.GothamBold)
+	local title = label(status, "M A N O P L A   D E   R U A", 12, C.Cyan, Enum.Font.GothamBold)
 	title.Position = UDim2.fromOffset(14, 9); title.Size = UDim2.new(1, -28, 0, 18)
-	local hint = label(status, "COMBAT STYLE  /  R15", 9, C.Muted)
+	local hint = label(status, "STREET COMBAT  /  R15", 9, C.Muted)
 	hint.Position = UDim2.fromOffset(14, 28); hint.Size = UDim2.new(1, -28, 0, 13)
 	local energyBack = make("Frame", {
 		Position = UDim2.fromOffset(14, 53), Size = UDim2.new(1, -28, 0, 9),
@@ -193,7 +193,7 @@ function HUD.init(handlers: Callbacks)
 	}, root)
 	corner(skillsPanel, 14)
 	make("UIStroke", { Color = C.Cyan, Transparency = 0.18, Thickness = 1.2 }, skillsPanel)
-	local heading = label(skillsPanel, "COMBAT / MOVES", 18, C.White, Enum.Font.GothamBlack)
+	local heading = label(skillsPanel, "RUA / MOVIMENTOS", 18, C.White, Enum.Font.GothamBlack)
 	heading.Position = UDim2.fromOffset(20, 16); heading.Size = UDim2.new(1, -40, 0, 28)
 	local help = label(skillsPanel, "M1  Ataque   •   F  Bloquear   •   Q  Dash", 11, C.Muted)
 	help.Position = UDim2.fromOffset(20, 48); help.Size = UDim2.new(1, -40, 0, 18)
