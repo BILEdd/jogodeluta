@@ -32,7 +32,13 @@ local function makePart(d: any, scale: number): BasePart
 		part.Size = d.bbox * scale
 	else
 		local p = Instance.new("Part")
-		p.Shape = if d.shape == "sphere" then Enum.PartType.Ball else Enum.PartType.Block
+		if d.shape == "sphere" or d.shape == "capsule" then
+			p.Shape = Enum.PartType.Ball
+		elseif d.shape == "cylinder" or d.shape == "torus" then
+			p.Shape = Enum.PartType.Cylinder
+		else
+			p.Shape = Enum.PartType.Block
+		end
 		p.Size = d.size * scale
 		part = p
 	end
