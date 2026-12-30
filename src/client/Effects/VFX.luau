@@ -452,7 +452,7 @@ function VFX.combatImpact(character: Model, combo: number, variant: string)
 	elseif variant == "Downslam" then
 		local floor = CFrame.new(root.Position - Vector3.new(0, 2.6, 0))
 		VFX.ring(floor, 0.7, 4.8, 0.34, C.Violeta, 0.24)
-		VFX.scribbles(point, C.Cyan or C.Ciano, 15, 4)
+		VFX.scribbles(point, C.Ciano, 15, 4)
 	else
 		local cf = CFrame.lookAt(point, point + direction) * CFrame.Angles(math.rad(90), 0, 0)
 		VFX.ring(cf, 0.25, 2.0 + combo * 0.45, 0.24, color, 0.14)
