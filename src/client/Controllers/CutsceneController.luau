@@ -30,7 +30,7 @@ local SCENES: { [string]: { Shot } } = {
 		shot(1.8, V(-6, -1.6, -6), V(-3, -1.6, -7), "head", 60, 48, nil, true),
 	},
 	Especial = {
-		shot(0.9, V(-4, -1.6, -7), V(-3, -1.8, -6), "body", 60, 48, "NOVA INTERIOR"),
+		shot(0.9, V(-4, -1.6, -7), V(-3, -1.8, -6), "body", 60, 48, "COLAPSO ASTRAL"),
 		shot(0.65, V(5.6, 2.2, -5), V(4.8, 2.6, -4.2), "hand", 38, 32, nil, true),
 		shot(1.25, V(9, 1, -2), V(5, 7, 8), "body", 55, 72, nil, true),
 		shot(0.55, V(2.6, 2, -8), V(2, 1.9, -6.8), "head", 40, 32, nil, true),
