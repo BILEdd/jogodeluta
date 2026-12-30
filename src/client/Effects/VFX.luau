@@ -1,5 +1,6 @@
 --!strict
--- Efeitos visuais decorativos. Tudo temporário é destruído; nada tem colisão ou efeito físico.
+-- VFX de combate urbano: poeira, rastros de movimento, impactos em tinta e faíscas discretas.
+-- Sem aura neon ou aparência de energia tecnológica.
 local Debris = game:GetService("Debris")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -14,30 +15,40 @@ local C = EffectsConfig.Colors
 local VFX = {}
 VFX.quality = "Alta"
 
-local function q()
+local function quality()
 	return (EffectsConfig.Quality :: any)[VFX.quality]
 end
 
-local function folder(): Instance
-	local f = workspace:FindFirstChild("PulsoAstralFX")
-	if not f then
-		f = Instance.new("Folder")
-		f.Name = "PulsoAstralFX"
-		f.Parent = workspace
-	end
-	return f :: Instance
+local function folder(): Folder
+	local found = workspace:FindFirstChild("PulsoAstralFX")
+	if found and found:IsA("Folder") then return found end
+	local result = Instance.new("Folder")
+	result.Name = "PulsoAstralFX"
+	result.Parent = workspace
+	return result
 end
 
+local function part(size: Vector3, cf: CFrame, color: Color3, transparency: number?): Part
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Material = Enum.Material.SmoothPlastic
+	p.Size = size
+	p.CFrame = cf
+	p.Color = color
+	p.Transparency = transparency or 0
+	p.Parent = folder()
+	return p
+end
 
--- Quando os modelos FBX do Blender forem importados, eles substituem os traços geométricos de fallback.
 local function importedMesh(name: string, cf: CFrame, scale: number, lifetime: number): boolean
 	local assets = ReplicatedStorage:FindFirstChild("PulsoAstralAssets")
 	local sourceFolder = assets and assets:FindFirstChild("VFX")
 	local source = sourceFolder and sourceFolder:FindFirstChild(name, true)
-	if not source or not (source:IsA("BasePart") or source:IsA("Model")) then
-		return false
-	end
-
+	if not source or not (source:IsA("BasePart") or source:IsA("Model")) then return false end
 	local clone = source:Clone()
 	if clone:IsA("Model") then
 		clone:ScaleTo(scale)
@@ -53,6 +64,7 @@ local function importedMesh(name: string, cf: CFrame, scale: number, lifetime: n
 			item.CanTouch = false
 			item.CanQuery = false
 			item.CastShadow = false
+			item.Material = Enum.Material.SmoothPlastic
 		end
 	end
 	if clone:IsA("BasePart") then
@@ -61,443 +73,248 @@ local function importedMesh(name: string, cf: CFrame, scale: number, lifetime: n
 		clone.CanTouch = false
 		clone.CanQuery = false
 		clone.CastShadow = false
+		clone.Material = Enum.Material.SmoothPlastic
 	end
 	clone.Parent = folder()
 	Debris:AddItem(clone, lifetime)
 	return true
 end
 
-local function neon(size: Vector3, cf: CFrame, color: Color3, transparency: number?): Part
-	local p = Instance.new("Part")
-	p.Anchored = true
-	p.CanCollide = false
-	p.CanQuery = false
-	p.CanTouch = false
-	p.CastShadow = false
-	p.Material = Enum.Material.Neon
-	p.Size = size
-	p.CFrame = cf
-	p.Color = color
-	p.Transparency = transparency or 0
-	p.Parent = folder()
-	return p
-end
-
--- chama fn(alpha 0..1) por "duration" segundos e depois done()
-local function animate(duration: number, fn: (number) -> (), done: (() -> ())?)
-	local start = os.clock()
-	local conn: RBXScriptConnection
-	conn = RunService.Heartbeat:Connect(function()
-		local a = math.min(1, (os.clock() - start) / duration)
-		fn(a)
-		if a >= 1 then
-			conn:Disconnect()
-			if done then
-				done()
-			end
-		end
-	end)
-end
-
-local function sequence(color: Color3): ColorSequence
-	return ColorSequence.new(C.Branco, color)
-end
-
-local function emitter(parent: Instance, color: Color3, size: number, life: number, speed: number): ParticleEmitter
-	local e = Instance.new("ParticleEmitter")
-	e.Texture = EffectsConfig.Textures.Spark
-	e.Color = sequence(color)
-	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size), NumberSequenceKeypoint.new(1, 0) })
-	e.Transparency = NumberSequence.new(0.1, 1)
-	e.Lifetime = NumberRange.new(life * 0.6, life)
-	e.Speed = NumberRange.new(speed * 0.4, speed)
-	e.SpreadAngle = Vector2.new(180, 180)
-	e.LightEmission = 1
-	e.Drag = 3
-	e.Rate = 0
-	e.Parent = parent
-	return e
+local function emit(parent: Instance, texture: string, color: Color3, count: number, size: number, life: NumberRange, speed: NumberRange, emission: number)
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Texture = texture
+	emitter.Color = ColorSequence.new(color)
+	emitter.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, size),
+		NumberSequenceKeypoint.new(0.65, size * 0.72),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	emitter.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.12),
+		NumberSequenceKeypoint.new(0.7, 0.38),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	emitter.Lifetime = life
+	emitter.Speed = speed
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.Rotation = NumberRange.new(-180, 180)
+	emitter.RotSpeed = NumberRange.new(-90, 90)
+	emitter.Drag = 4
+	emitter.LightEmission = emission
+	emitter.Rate = 0
+	emitter.Parent = parent
+	emitter:Emit(math.max(1, math.ceil(count * quality().particles)))
+	Debris:AddItem(emitter, life.Max + 0.2)
 end
 
 function VFX.burst(position: Vector3, color: Color3, count: number, size: number, speed: number)
-	local holder = neon(Vector3.one * 0.1, CFrame.new(position), color, 1)
-	emitter(holder, color, size, 0.8, speed):Emit(math.ceil(count * q().particles))
-	Debris:AddItem(holder, 1.2)
+	local holder = part(Vector3.one * 0.12, CFrame.new(position), color, 1)
+	emit(holder, EffectsConfig.Textures.Spark, color, count, size,
+		NumberRange.new(0.18, 0.42), NumberRange.new(speed * 0.45, speed), 0.12)
+	Debris:AddItem(holder, 0.9)
 end
 
--- anel de segmentos; cf.UpVector é o eixo do anel
+local function dust(position: Vector3, count: number, size: number, speed: number)
+	local holder = part(Vector3.one * 0.1, CFrame.new(position), C.Poeira, 1)
+	emit(holder, EffectsConfig.Textures.Smoke, C.Poeira, count, size,
+		NumberRange.new(0.45, 1.05), NumberRange.new(speed * 0.35, speed), 0)
+	Debris:AddItem(holder, 1.35)
+end
+
+-- Anel fosco de poeira/impacto, sem brilho emissivo.
 function VFX.ring(cf: CFrame, from: number, to: number, duration: number, color: Color3, thickness: number)
-	local n = q().segments
-	local parts = {}
-	for i = 1, n do
-		parts[i] = neon(Vector3.one, cf, color)
+	local count = quality().segments
+	local pieces = {}
+	for i = 1, count do
+		pieces[i] = part(Vector3.one, cf, color, 0.08)
 	end
-	animate(duration, function(a)
-		local e = 1 - (1 - a) ^ 3
-		local r = from + (to - from) * e
-		local th = thickness * (1 - a * 0.85)
-		for i, p in parts do
-			local angle = i / n * math.pi * 2 + a * 1.2
-			p.Size = Vector3.new(2 * math.pi * r / n * 0.82, th, th)
-			p.CFrame = cf * CFrame.Angles(0, angle, 0) * CFrame.new(0, 0, r)
-			p.Transparency = a * a
+	local started = os.clock()
+	local connection: RBXScriptConnection
+	connection = RunService.Heartbeat:Connect(function()
+		local alpha = math.min(1, (os.clock() - started) / duration)
+		local eased = 1 - (1 - alpha) ^ 3
+		local radius = from + (to - from) * eased
+		local width = thickness * (1 - alpha * 0.75)
+		for i, item in pieces do
+			local angle = i / count * math.pi * 2
+			item.Size = Vector3.new(2 * math.pi * radius / count * 0.78, width, width)
+			item.CFrame = cf * CFrame.Angles(0, angle, 0) * CFrame.new(0, 0, radius)
+			item.Transparency = 0.08 + alpha * 0.92
 		end
-	end, function()
-		for _, p in parts do
-			p:Destroy()
+		if alpha >= 1 then
+			connection:Disconnect()
+			for _, item in pieces do item:Destroy() end
 		end
 	end)
 end
 
--- bolha com material ForceField: distorção estilizada
 function VFX.shockwave(position: Vector3, radius: number, duration: number, color: Color3)
-	local p = neon(Vector3.one, CFrame.new(position), color, 0.2)
-	p.Shape = Enum.PartType.Ball
-	p.Material = Enum.Material.ForceField
-	TweenService:Create(p, TweenInfo.new(duration, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
-		{ Size = Vector3.one * radius * 2, Transparency = 1 }):Play()
-	Debris:AddItem(p, duration + 0.1)
+	local disc = part(Vector3.new(0.25, 0.05, 0.25), CFrame.new(position), color, 0.3)
+	disc.Shape = Enum.PartType.Cylinder
+	disc.Orientation = Vector3.new(0, 0, 90)
+	TweenService:Create(disc, TweenInfo.new(duration, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+		Size = Vector3.new(0.12, radius * 2, radius * 2),
+		Transparency = 1,
+	}):Play()
+	Debris:AddItem(disc, duration + 0.12)
 end
 
--- traços "desenhados" que saltam do ponto
 function VFX.scribbles(position: Vector3, color: Color3, count: number, length: number)
-	local n = math.ceil(count * q().particles)
-	for i = 1, n do
-		local dir = Random.new():NextUnitVector()
-		local p = neon(Vector3.new(0.12, 0.12, length * 0.2), CFrame.lookAt(position, position + dir), if i % 2 == 0 then color else C.Branco)
-		TweenService:Create(p, TweenInfo.new(0.28, Enum.EasingStyle.Quad), {
-			CFrame = p.CFrame * CFrame.new(0, 0, -length),
-			Size = Vector3.new(0.02, 0.02, length),
+	for i = 1, math.ceil(count * quality().particles) do
+		local angle = math.random() * math.pi * 2
+		local direction = Vector3.new(math.cos(angle), math.random(-25, 25) / 100, math.sin(angle))
+		local start = position + direction * 0.25
+		local stroke = part(Vector3.new(0.055, 0.055, length * 0.16),
+			CFrame.lookAt(start, start + direction), if i % 4 == 0 then C.Vermelho else color, 0.05)
+		TweenService:Create(stroke, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			CFrame = stroke.CFrame * CFrame.new(0, 0, -length),
+			Size = Vector3.new(0.018, 0.018, length),
 			Transparency = 1,
 		}):Play()
-		Debris:AddItem(p, 0.35)
+		Debris:AddItem(stroke, 0.28)
 	end
-end
-
--- fragmentos convergindo para a mão enquanto alive() for verdadeiro
-function VFX.gather(getPosition: () -> Vector3, duration: number, alive: () -> boolean)
-	local start = os.clock()
-	local rng = Random.new()
-	task.spawn(function()
-		while os.clock() - start < duration and alive() do
-			for _ = 1, math.max(1, math.floor(4 * q().particles)) do
-				local from = rng:NextUnitVector() * rng:NextNumber(3, 6)
-				local color = if rng:NextNumber() > 0.5 then C.Ciano else C.Violeta
-				local p = neon(Vector3.new(0.09, 0.09, 0.8), CFrame.identity, color)
-				animate(0.35, function(a)
-					local target = getPosition()
-					local pos = target + from * (1 - a * a)
-					p.CFrame = CFrame.lookAt(pos, target + Vector3.new(0, 0.001, 0))
-					p.Transparency = 1 - a
-				end, function()
-					p:Destroy()
-				end)
-			end
-			task.wait(0.06)
-		end
-	end)
 end
 
 local function speedLines(duration: number)
 	local gui = Instance.new("ScreenGui")
-	gui.Name = "PulsoImpacto"
+	gui.Name = "StreetImpactFrame"
 	gui.IgnoreGuiInset = true
 	gui.DisplayOrder = 5
-	local rng = Random.new()
-	local n = q().lines
-	for i = 1, n do
-		local angle = i / n * math.pi * 2 + rng:NextNumber(-0.1, 0.1)
-		local r = rng:NextNumber(0.42, 0.52)
+	local count = quality().lines
+	for i = 1, count do
+		local angle = i / count * math.pi * 2 + (math.random() - 0.5) * 0.12
+		local radius = 0.43 + math.random() * 0.08
 		local line = Instance.new("Frame")
 		line.AnchorPoint = Vector2.new(0.5, 0.5)
-		line.Position = UDim2.fromScale(0.5 + math.cos(angle) * r, 0.5 + math.sin(angle) * r)
-		line.Size = UDim2.new(rng:NextNumber(0.12, 0.28), 0, 0, rng:NextInteger(2, 7))
+		line.Position = UDim2.fromScale(0.5 + math.cos(angle) * radius, 0.5 + math.sin(angle) * radius)
+		line.Size = UDim2.new(0.11 + math.random() * 0.18, 0, 0, math.random(2, 5))
 		line.Rotation = math.deg(angle)
 		line.BorderSizePixel = 0
-		line.BackgroundColor3 = if i % 3 == 0 then C.Violeta else C.Branco
-		local g = Instance.new("UIGradient")
-		g.Transparency = NumberSequence.new(1, 0)
-		g.Parent = line
+		line.BackgroundColor3 = if i % 5 == 0 then C.Vermelho else C.Papel
+		line.BackgroundTransparency = 0.12
 		line.Parent = gui
 	end
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	Debris:AddItem(gui, duration)
 end
 
--- "quadro de impacto"; desligado na qualidade baixa (menos flashes)
 function VFX.impactFrame(position: Vector3)
 	local camera = workspace.CurrentCamera
-	if not q().flashes or not camera or (camera.CFrame.Position - position).Magnitude > 60 then
-		return
-	end
-	speedLines(0.22)
-	local cc = Instance.new("ColorCorrectionEffect")
-	cc.Name = "PulsoImpactCC"
-	cc.Contrast = 0.7
-	cc.Saturation = -0.8
-	cc.Brightness = 0.12
-	cc.TintColor = Color3.fromRGB(215, 205, 255)
-	cc.Parent = Lighting
-	TweenService:Create(cc, TweenInfo.new(0.28), { Contrast = 0, Saturation = 0, Brightness = 0, TintColor = Color3.new(1, 1, 1) }):Play()
-	Debris:AddItem(cc, 0.3)
+	if not quality().flashes or not camera or (camera.CFrame.Position - position).Magnitude > 60 then return end
+	speedLines(0.16)
+	local grade = Instance.new("ColorCorrectionEffect")
+	grade.Name = "StreetImpactGrade"
+	grade.Contrast = 0.48
+	grade.Saturation = -0.58
+	grade.Brightness = 0.07
+	grade.TintColor = Color3.fromRGB(255, 245, 229)
+	grade.Parent = Lighting
+	TweenService:Create(grade, TweenInfo.new(0.24), {
+		Contrast = 0,
+		Saturation = 0,
+		Brightness = 0,
+		TintColor = Color3.new(1, 1, 1),
+	}):Play()
+	Debris:AddItem(grade, 0.28)
 end
 
 function VFX.trail(character: Model, duration: number)
 	local hand = character:FindFirstChild("RightHand")
-	if not hand then
-		return
-	end
-	for i, color in { C.Ciano, C.Violeta } do
-		local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
-		a0.Position = Vector3.new(0.5, 0.3 - i * 0.3, -0.4)
-		a1.Position = Vector3.new(0.5, -0.1 - i * 0.3, 0.4)
-		local t = Instance.new("Trail")
-		t.Attachment0, t.Attachment1 = a0, a1
-		t.Color = sequence(color)
-		t.Transparency = NumberSequence.new(0.2, 1)
-		t.Lifetime = 0.25
-		t.LightEmission = 1
-		a0.Parent, a1.Parent, t.Parent = hand, hand, hand
-		task.delay(duration, function()
-			t.Enabled = false
-		end)
-		for _, inst in { a0, a1, t } :: { Instance } do
-			Debris:AddItem(inst, duration + 0.4)
-		end
-	end
+	if not (hand and hand:IsA("BasePart")) then return end
+	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+	a0.Position = Vector3.new(0.42, 0.20, -0.34)
+	a1.Position = Vector3.new(0.42, -0.16, 0.34)
+	a0.Parent, a1.Parent = hand, hand
+	local trail = Instance.new("Trail")
+	trail.Attachment0 = a0
+	trail.Attachment1 = a1
+	trail.Color = ColorSequence.new(C.Papel, C.Vermelho)
+	trail.Transparency = NumberSequence.new(0.16, 1)
+	trail.Lifetime = 0.13
+	trail.LightEmission = 0
+	trail.MinLength = 0.04
+	trail.Parent = hand
+	task.delay(duration, function()
+		if trail.Parent then trail.Enabled = false end
+	end)
+	Debris:AddItem(a0, duration + 0.2)
+	Debris:AddItem(a1, duration + 0.2)
+	Debris:AddItem(trail, duration + 0.2)
 end
 
 function VFX.pulse(character: Model, combo: number)
 	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local hand = character:FindFirstChild("RightHand") :: BasePart?
-	if not (root and hand) then
-		return
-	end
-	local dir = root.CFrame.LookVector
-	local color = if combo == 2 then C.Violeta else C.Ciano
-	local at = hand.Position + dir * 0.6
-	local cf = CFrame.lookAt(at, at + dir) * CFrame.Angles(math.rad(90), 0, 0)
-	if combo == 2 then
-		cf *= CFrame.Angles(0, 0, math.rad(55))
-	end
-	VFX.ring(cf, 0.3, 2.6 + combo * 0.5, 0.35, color, 0.22)
-	VFX.scribbles(at, color, 8, 3)
-	VFX.burst(at, color, 18, 0.5, 14)
-	for i = 1, 3 do
-		task.delay(i * 0.05, function()
-			VFX.ring(cf + dir * i * 2.2, 0.2, 1.4 + i * 0.3, 0.3, if i % 2 == 0 then C.Violeta else color, 0.14)
-		end)
-	end
-	if combo == 3 then
-		VFX.shockwave(at, 5, 0.4, C.Violeta)
-		VFX.impactFrame(at)
-	end
+	if not (root and hand) then return end
+	local direction = root.CFrame.LookVector
+	local point = hand.Position + direction * 0.65
+	importedMesh("FX_Skill1", CFrame.lookAt(point, point + direction), 1 + combo * 0.08, 0.34)
+	VFX.scribbles(point, C.Papel, 8 + combo, 2.4 + combo * 0.3)
+	dust(point - Vector3.new(0, 0.6, 0), 12 + combo * 4, 1.1, 8 + combo * 2)
+	if combo >= 3 then VFX.impactFrame(point) end
 end
 
 function VFX.release(character: Model, power: number)
 	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local hand = character:FindFirstChild("RightHand") :: BasePart?
-	if not (root and hand) then
-		return
-	end
-	local dir = root.CFrame.LookVector
-	local from = hand.Position + dir
-	local size = 1.4 + power * 2
-	local orb = neon(Vector3.one * size, CFrame.new(from), C.Ciano, 0.1)
-	orb.Shape = Enum.PartType.Ball
-	emitter(orb, C.Violeta, 0.8, 0.5, 4).Rate = 50 * q().particles
-	VFX.impactFrame(from)
-	VFX.shockwave(from, size * 3, 0.45, C.Ciano)
-	local last = 0
-	animate(0.55, function(a)
-		local pos = from + dir * (26 * a)
-		orb.CFrame = CFrame.new(pos)
-		orb.Size = Vector3.one * size * (1 + a * 0.5)
-		if a - last > 0.16 then
-			last = a
-			VFX.ring(CFrame.lookAt(pos, pos + dir) * CFrame.Angles(math.rad(90), 0, 0), size * 0.5, size * 1.8, 0.4, C.Violeta, 0.2)
-		end
-	end, function()
-		-- encerramento
-		VFX.burst(orb.Position, C.Ciano, 45, 1, 22)
-		VFX.scribbles(orb.Position, C.Violeta, 14, 5)
-		VFX.shockwave(orb.Position, size * 3, 0.5, C.Violeta)
-		orb:Destroy()
-	end)
+	if not (root and hand) then return end
+	local point = hand.Position + root.CFrame.LookVector * (1.2 + power)
+	VFX.scribbles(point, C.Papel, 18, 3 + power * 2)
+	dust(point, 22, 1.5, 12)
+	VFX.impactFrame(point)
 end
 
 function VFX.specialRise(character: Model)
 	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if not root then
-		return
-	end
-	local floor = CFrame.new(root.Position - Vector3.new(0, 2.8, 0))
-	for i = 0, 5 do
-		task.delay(i * 0.2, function()
-			VFX.ring(floor + Vector3.new(0, i * 0.6, 0), 7 - i * 0.6, 2, 0.6, if i % 2 == 0 then C.Ciano else C.Violeta, 0.25)
-		end)
-	end
-	-- pedrinhas de luz subindo
-	local rng = Random.new()
-	for _ = 1, math.ceil(40 * q().particles) do
-		local offset = Vector3.new(rng:NextNumber(-8, 8), 0, rng:NextNumber(-8, 8))
-		local p = neon(Vector3.one * rng:NextNumber(0.12, 0.4), floor + offset, if rng:NextNumber() > 0.3 then C.Violeta else C.Ouro, 0.1)
-		TweenService:Create(p, TweenInfo.new(1.3, Enum.EasingStyle.Sine), {
-			CFrame = floor * CFrame.new(offset + Vector3.new(0, rng:NextNumber(3, 9), 0)) * CFrame.Angles(2, 3, 1),
-			Transparency = 1,
-		}):Play()
-		Debris:AddItem(p, 1.4)
-	end
+	if not root then return end
+	local floor = root.Position - Vector3.new(0, 2.6, 0)
+	dust(floor, 26, 2.8, 5)
+	dust(floor + root.CFrame.LookVector * 2, 18, 1.8, 4)
+	VFX.scribbles(root.Position, C.Papel, 12, 4.5)
 end
 
 function VFX.specialImpact(character: Model)
 	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if not root then
-		return
-	end
+	if not root then return end
 	local center = root.Position
-	local floor = CFrame.new(center - Vector3.new(0, 2.7, 0))
 	VFX.impactFrame(center)
-	VFX.shockwave(center, 30, 0.9, C.Violeta)
-	VFX.shockwave(center, 18, 0.65, C.Ciano)
-	for i = 0, 3 do
-		task.delay(i * 0.12, function()
-			VFX.ring(floor, 2, 34 - i * 5, 0.9, if i % 2 == 0 then C.Ciano else C.Violeta, 0.7 - i * 0.1)
-		end)
-	end
-	VFX.ring(CFrame.new(center) * CFrame.Angles(math.rad(65), 0, 0.3), 3, 16, 0.8, C.Ouro, 0.25)
-	VFX.ring(CFrame.new(center) * CFrame.Angles(math.rad(-60), 1, -0.3), 3, 14, 0.9, C.Ciano, 0.25)
-	for i = 1, math.ceil(14 * q().particles) do
-		local a = i * 2.4
-		local r = 3 + i % 5 * 2.2
-		local height = 8 + i % 4 * 5
-		local base = floor.Position + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r)
-		local beam = neon(Vector3.new(0.6, 0.2, 0.6), CFrame.new(base), if i % 2 == 0 then C.Violeta else C.Ciano, 0.15)
-		animate(0.8, function(x)
-			local h = height * (1 - (1 - x) ^ 4)
-			beam.Size = Vector3.new(0.6 * (1 - x), h, 0.6 * (1 - x))
-			beam.CFrame = CFrame.new(base + Vector3.new(0, h / 2, 0))
-			beam.Transparency = x
-		end, function()
-			beam:Destroy()
-		end)
-	end
-	VFX.burst(center, C.Ciano, 80, 1.3, 45)
-	VFX.scribbles(center, C.Violeta, 30, 12)
+	dust(center - Vector3.new(0, 2.6, 0), 58, 3.8, 16)
+	dust(center + root.CFrame.LookVector * 3, 32, 2.2, 12)
+	VFX.shockwave(center - Vector3.new(0, 2.4, 0), 13, 0.48, C.Papel)
+	VFX.scribbles(center, C.Papel, 28, 10)
+	VFX.burst(center, C.Bronze, 18, 0.34, 18)
 end
 
 function VFX.ignite(character: Model)
-	local glove = character:FindFirstChild("PulsoAstralGlove")
-	local core = glove and glove:FindFirstChild("Nucleo") :: BasePart?
-	if not core then
-		return
-	end
-	VFX.burst(core.Position, C.Ciano, 30, 0.6, 9)
-	VFX.ring(core.CFrame * CFrame.Angles(0, 0, math.rad(90)), 0.2, 2.2, 0.5, C.Ciano, 0.12)
-	local light = core:FindFirstChild("CoreLight") :: PointLight?
-	if light then
-		light.Brightness = 6
-		TweenService:Create(light, TweenInfo.new(1), { Brightness = 1.6 }):Play()
-	end
-end
-
--- aura persistente: partículas, filamentos decorativos, módulos flutuantes
-function VFX.aura(character: Model): (() -> ())?
 	local hand = character:FindFirstChild("RightHand") :: BasePart?
-	local forearm = character:FindFirstChild("RightLowerArm") :: BasePart?
-	local glove = character:FindFirstChild("PulsoAstralGlove")
-	local core = glove and glove:FindFirstChild("Nucleo") :: BasePart?
-	if not (hand and forearm and core) then
-		return nil
-	end
-	local quality = q()
-	local made: { Instance } = {}
-	local function keep<T>(x: T): T
-		table.insert(made, x :: any)
-		return x
-	end
-
-	local motes = keep(emitter(core, C.Ciano, 0.16, 0.9, 1.6))
-	motes.Rate = 14 * quality.particles
-	local ambient = keep(emitter(forearm, C.Violeta, 0.12, 1.6, 2.5))
-	ambient.Rate = quality.ambient
-
-	local beams: { Beam } = {}
-	for i = 1, quality.filaments do
-		local a0, a1 = keep(Instance.new("Attachment")), keep(Instance.new("Attachment"))
-		local angle = i / quality.filaments * math.pi * 2
-		a0.Position = Vector3.new(math.cos(angle) * 0.62, 0.35, math.sin(angle) * 0.62)
-		a1.Position = Vector3.new(0.75, 0, math.sin(angle) * 0.2)
-		a0.Parent, a1.Parent = forearm, hand
-		local b = keep(Instance.new("Beam"))
-		b.Attachment0, b.Attachment1 = a0, a1
-		b.Color = sequence(if i % 2 == 0 then C.Violeta else C.Ciano)
-		b.Width0, b.Width1 = 0.07, 0.03
-		b.LightEmission = 1
-		b.Segments = 14
-		b.FaceCamera = true
-		b.Parent = hand
-		table.insert(beams, b)
-	end
-
-	local modules = {}
-	for i = 1, 3 do
-		modules[i] = keep(neon(Vector3.new(0.12, 0.26, 0.07), core.CFrame, if i == 2 then C.Violeta else C.Ouro))
-	end
-
-	if quality.highlight and glove then
-		local h = keep(Instance.new("Highlight"))
-		h.FillTransparency = 1
-		h.OutlineColor = C.Ciano
-		h.OutlineTransparency = 0.55
-		h.DepthMode = Enum.HighlightDepthMode.Occluded
-		h.Parent = glove
-	end
-
-	local conn = RunService.RenderStepped:Connect(function()
-		local t = os.clock()
-		for i, b in beams do
-			b.CurveSize0 = math.sin(t * 3 + i * 1.7) * 0.8
-			b.CurveSize1 = math.cos(t * 2.3 + i) * 0.8
-		end
-		for i, m in modules do
-			local a = t * 1.8 + i * math.pi * 2 / 3
-			local offset = Vector3.new(math.cos(a) * 1.05, 0.25 + math.sin(t * 2 + i) * 0.15, math.sin(a) * 1.05)
-			m.CFrame = forearm.CFrame * CFrame.new(offset) * CFrame.Angles(0, -a, 0.3)
-		end
-	end)
-
-	return function()
-		conn:Disconnect()
-		for _, x in made do
-			x:Destroy()
-		end
-	end
+	if not hand then return end
+	dust(hand.Position, 10, 0.8, 3)
+	VFX.burst(hand.Position, C.Bronze, 8, 0.22, 5)
 end
 
+function VFX.aura(_character: Model): (() -> ())?
+	-- O estilo não tem aura permanente: a luva deve parecer equipamento físico usado.
+	return nil
+end
 
--- Impactos de combate: linguagem visual de traços, anéis e pulsos, sem partes físicas.
 function VFX.combatImpact(character: Model, combo: number, variant: string)
 	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local hand = character:FindFirstChild("RightHand") :: BasePart?
 	if not (root and hand) then return end
 	local direction = root.CFrame.LookVector
 	local point = hand.Position + direction * 0.8
-	local color = if combo % 2 == 0 then C.Violeta else C.Ciano
-	importedMesh("FX_HitArc", CFrame.lookAt(point, point + direction), 1 + combo * 0.08, 0.38)
+	importedMesh("FX_HitArc", CFrame.lookAt(point, point + direction), 1 + combo * 0.08, 0.34)
 	if variant == "Uppercut" then
-		VFX.ring(CFrame.new(point) * CFrame.Angles(0, 0, math.rad(90)), 0.25, 2.8, 0.3, C.Ciano, 0.16)
-		VFX.scribbles(point, C.Ciano, 12, 3.4)
-		VFX.shockwave(point, 3.2, 0.28, C.Violeta)
+		VFX.scribbles(point, C.Papel, 14, 4.2)
+		dust(point, 18, 1.3, 9)
 	elseif variant == "Downslam" then
-		local floor = CFrame.new(root.Position - Vector3.new(0, 2.6, 0))
-		VFX.ring(floor, 0.7, 4.8, 0.34, C.Violeta, 0.24)
-		VFX.scribbles(point, C.Ciano, 15, 4)
+		local floor = root.Position - Vector3.new(0, 2.6, 0)
+		dust(floor, 36, 2.4, 12)
+		VFX.shockwave(floor, 5.2, 0.36, C.Papel)
+		VFX.scribbles(floor, C.Vermelho, 12, 3.8)
 	else
-		local cf = CFrame.lookAt(point, point + direction) * CFrame.Angles(math.rad(90), 0, 0)
-		VFX.ring(cf, 0.25, 2.0 + combo * 0.45, 0.24, color, 0.14)
-		VFX.scribbles(point, color, 7 + combo, 2.5 + combo * 0.25)
-		VFX.burst(point, color, 10 + combo * 3, 0.35, 10 + combo * 2)
+		VFX.scribbles(point, if combo % 2 == 0 then C.Vermelho else C.Papel, 7 + combo, 2.8 + combo * 0.25)
+		dust(point - Vector3.new(0, 0.5, 0), 10 + combo * 3, 0.9, 8 + combo)
 	end
 	if combo == 4 then VFX.impactFrame(point) end
 end
@@ -505,10 +322,10 @@ end
 function VFX.block(character: Model)
 	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not root then return end
-	local point = root.Position + root.CFrame.LookVector * 1.4 + Vector3.new(0, 1.2, 0)
-	importedMesh("FX_BlockGuard", CFrame.lookAt(point, point + root.CFrame.LookVector), 1, 0.28)
-	VFX.ring(CFrame.lookAt(point, point + root.CFrame.LookVector) * CFrame.Angles(math.rad(90), 0, 0), 0.55, 1.8, 0.22, C.Ciano, 0.12)
-	VFX.burst(point, C.Ciano, 10, 0.28, 7)
+	local point = root.Position + root.CFrame.LookVector * 1.25 + Vector3.new(0, 1.1, 0)
+	importedMesh("FX_BlockGuard", CFrame.lookAt(point, point + root.CFrame.LookVector), 1, 0.25)
+	VFX.burst(point, C.Bronze, 12, 0.24, 7)
+	VFX.scribbles(point, C.Papel, 4, 1.4)
 end
 
 function VFX.dash(character: Model, direction: string)
@@ -518,10 +335,10 @@ function VFX.dash(character: Model, direction: string)
 		elseif direction == "Left" then -root.CFrame.RightVector
 		elseif direction == "Right" then root.CFrame.RightVector
 		else root.CFrame.LookVector
-	local origin = root.Position - dir * 1.3 + Vector3.new(0, 0.7, 0)
-	importedMesh("FX_DashRibbon", CFrame.lookAt(origin, origin + dir), 1, 0.34)
-	VFX.scribbles(origin, C.Ciano, 9, 3.2)
-	VFX.ring(CFrame.new(origin), 0.35, 1.5, 0.2, C.Violeta, 0.12)
+	local origin = root.Position - dir * 1.2 + Vector3.new(0, 0.55, 0)
+	importedMesh("FX_DashRibbon", CFrame.lookAt(origin, origin + dir), 1, 0.30)
+	dust(origin - Vector3.new(0, 0.4, 0), 16, 1.1, 7)
+	VFX.scribbles(origin, C.Papel, 7, 2.4)
 end
 
 function VFX.skillStart(character: Model, skillId: string)
@@ -530,9 +347,8 @@ function VFX.skillStart(character: Model, skillId: string)
 	if skillId == "Skill4" then
 		VFX.specialRise(character)
 	elseif skillId == "Skill2" then
-		local center = root.Position + Vector3.new(0, 1.1, 0)
-		VFX.ring(CFrame.new(center), 0.4, 2.8, 0.35, C.Ciano, 0.13)
-		VFX.burst(center, C.Violeta, 18, 0.3, 8)
+		VFX.scribbles(root.Position, C.Papel, 8, 2.2)
+		dust(root.Position - Vector3.new(0, 2, 0), 12, 1.2, 4)
 	end
 end
 
@@ -541,24 +357,22 @@ function VFX.skill(character: Model, skillId: string)
 	local hand = character:FindFirstChild("RightHand") :: BasePart?
 	if not (root and hand) then return end
 	if skillId == "Skill1" then
-		importedMesh("FX_Skill1", CFrame.new(hand.Position), 1.2, 0.55)
 		VFX.pulse(character, 1)
 	elseif skillId == "Skill2" then
-		local center = root.Position + Vector3.new(0, 1.1, 0)
-		importedMesh("FX_Skill2_A", CFrame.new(center) * CFrame.Angles(math.rad(32), 0, math.rad(18)), 1.5, 0.7)
-		importedMesh("FX_Skill2_B", CFrame.new(center) * CFrame.Angles(math.rad(-34), 0, math.rad(-18)), 1.8, 0.7)
-		VFX.ring(CFrame.new(center), 1.2, 8, 0.48, C.Ciano, 0.2)
-		VFX.ring(CFrame.new(center) * CFrame.Angles(math.rad(90), 0, math.rad(25)), 1, 6.6, 0.56, C.Violeta, 0.16)
-		VFX.burst(center, C.Ciano, 35, 0.55, 15)
+		local point = root.Position + root.CFrame.LookVector * 1.2
+		importedMesh("FX_Skill2_A", CFrame.lookAt(point, point + root.CFrame.LookVector), 1.3, 0.42)
+		importedMesh("FX_Skill2_B", CFrame.lookAt(point, point - root.CFrame.LookVector), 1.15, 0.42)
+		VFX.scribbles(point, C.Papel, 18, 4.4)
+		dust(point - Vector3.new(0, 1.2, 0), 25, 1.8, 10)
 	elseif skillId == "Skill3" then
-		importedMesh("FX_Skill3", CFrame.lookAt(hand.Position, hand.Position + root.CFrame.LookVector), 1.1, 0.45)
-		VFX.shockwave(root.Position, 4.5, 0.3, C.Ciano)
-		VFX.scribbles(hand.Position, C.Violeta, 18, 4)
+		importedMesh("FX_Skill3", CFrame.lookAt(hand.Position, hand.Position + root.CFrame.LookVector), 1.1, 0.4)
+		VFX.dash(character, "Forward")
+		VFX.scribbles(hand.Position, C.Papel, 12, 3.6)
 	elseif skillId == "Skill4" then
-		local center = root.Position - Vector3.new(0, 2.4, 0)
-		importedMesh("FX_Skill4_Outer", CFrame.new(center), 3.0, 1.2)
-		importedMesh("FX_Skill4_Inner", CFrame.new(center) * CFrame.Angles(math.rad(90), 0, 0), 2.3, 1.1)
-		importedMesh("FX_Skill4_Sigil", CFrame.new(center), 2.7, 1.0)
+		local floor = root.Position - Vector3.new(0, 2.4, 0)
+		importedMesh("FX_Skill4_Outer", CFrame.new(floor), 2.2, 0.8)
+		importedMesh("FX_Skill4_Inner", CFrame.lookAt(root.Position, root.Position + root.CFrame.LookVector), 1.8, 0.75)
+		importedMesh("FX_Skill4_Sigil", CFrame.new(root.Position), 1.5, 0.75)
 		VFX.specialImpact(character)
 	end
 end
