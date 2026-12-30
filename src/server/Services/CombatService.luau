@@ -273,8 +273,8 @@ local function useSkill(player: Player, state: State, skillId: string)
 	state.energy -= info.cost
 	state.cooldowns[skillId] = now() + info.cooldown
 	state.busyUntil = now() + info.duration
-	broadcast("Skill", character, { skill = skillId, animation = info.animation, hitAt = info.hitAt })
 	if info.kind == "Dash" then performDash(player, "Forward", state, info.dashSpeed) end
+	broadcast("Skill", character, { skill = skillId, animation = info.animation, hitAt = info.hitAt })
 	scheduleHit(player, state, info, skillId)
 	sync(player)
 end
