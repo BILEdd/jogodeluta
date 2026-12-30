@@ -55,7 +55,7 @@ shots = {
     "LuvaAstral_frente.png": ((3.7, -6.8, 2.5), (0, 0, 0.1)),
     "LuvaAstral_lateral.png": ((7.0, -2.0, 2.3), (0, 0, 0.1)),
     "LuvaAstral_traseira.png": ((-3.0, 6.8, 2.6), (0, 0, 0.1)),
-    "LuvaAstral_detalhe_nucleo.png": ((2.2, -3.2, 1.0), (0.35, 0, 0.1)),
+    "LuvaAstral_detalhe_aco.png": ((2.2, -3.2, 1.0), (0.35, 0, 0.1)),
 }
 for filename, (position, target) in shots.items():
     camera.location = position
