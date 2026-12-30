@@ -87,9 +87,11 @@ function events.Equip(character, _, mine)
 end
 
 function events.Unequip(character)
-	blocking = false
 	AnimationController.stop(character)
-	CutsceneController.stop()
+	if character == player.Character then
+		blocking = false
+		CutsceneController.stop()
+	end
 end
 
 function events.M1(character, data)
@@ -101,13 +103,13 @@ end
 
 function events.BlockStart(character)
 	AnimationController.play(character, "Block", "Block")
-	blocking = true
+	if character == player.Character then blocking = true end
 	VFX.block(character)
 end
 
 function events.BlockEnd(character)
 	AnimationController.play(character, "Recovery")
-	blocking = false
+	if character == player.Character then blocking = false end
 end
 
 function events.Dash(character, data)
