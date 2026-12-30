@@ -13,7 +13,7 @@ local Remotes = require(Shared.Remotes.PulsoRemotes)
 type State = {
 	energy: number, stamp: number, busyUntil: number,
 	cooldowns: { [string]: number }, combo: number, comboUntil: number,
-	blocking: boolean, lastDash: number, lastRequest: number,
+	blocking: boolean, walkSpeedBeforeBlock: number?, lastDash: number, lastRequest: number,
 	token: number, attackQueued: boolean,
 }
 
@@ -29,7 +29,7 @@ local function stateFor(player: Player): State
 	if current then return current end
 	local created: State = {
 		energy = CombatConfig.Energy.Max, stamp = now(), busyUntil = 0, cooldowns = {},
-		combo = 0, comboUntil = 0, blocking = false, lastDash = 0, lastRequest = 0,
+		combo = 0, comboUntil = 0, blocking = false, walkSpeedBeforeBlock = nil, lastDash = 0, lastRequest = 0,
 		token = 0, attackQueued = false,
 	}
 	states[player] = created
@@ -62,10 +62,15 @@ local function alive(player: Player): (Model?, Humanoid?, BasePart?)
 	return character, humanoid, root
 end
 
-local function stopBlock(player: Player, character: Model, state: State)
+local function stopBlock(_player: Player, character: Model, state: State)
 	if not state.blocking then return end
 	state.blocking = false
 	character:SetAttribute("CombatBlocking", false)
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if humanoid and state.walkSpeedBeforeBlock then
+		humanoid.WalkSpeed = state.walkSpeedBeforeBlock
+	end
+	state.walkSpeedBeforeBlock = nil
 	broadcast("BlockEnd", character)
 end
 
@@ -197,6 +202,10 @@ end
 local function startBlock(player: Player, state: State)
 	local character = alive(player)
 	if not character or not StyleService.isEquipped(player) or state.blocking or now() < state.busyUntil then return end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if not humanoid then return end
+	state.walkSpeedBeforeBlock = humanoid.WalkSpeed
+	humanoid.WalkSpeed = state.walkSpeedBeforeBlock * CombatConfig.Block.WalkSpeedMultiplier
 	state.blocking = true
 	character:SetAttribute("CombatBlocking", true)
 	broadcast("BlockStart", character)
