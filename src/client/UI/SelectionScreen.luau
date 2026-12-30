@@ -62,7 +62,7 @@ function SelectionScreen.init(onEquip: () -> ())
 		Size = UDim2.fromOffset(310, 100), TextXAlignment = left }, card)
 	Theme.label(StyleConfig.Description, 15, Theme.Suave, Theme.Corpo, { Position = UDim2.fromOffset(348, 168),
 		Size = UDim2.fromOffset(300, 60), TextWrapped = true, TextXAlignment = left, TextYAlignment = Enum.TextYAlignment.Top }, card)
-	Theme.label("Q  Pulso   •   E  Carga Astral   •   R  Nova Interior", 12, Theme.Ouro, Theme.Forte, {
+	Theme.label("M1  Combo   •   F  Bloquear   •   Q  Dash   •   1–4  Habilidades", 12, Theme.Ouro, Theme.Forte, {
 		Position = UDim2.fromOffset(348, 240), Size = UDim2.fromOffset(310, 18), TextXAlignment = left }, card)
 
 	local equip = Theme.button("EQUIPAR", { Position = UDim2.fromOffset(348, 276), Size = UDim2.fromOffset(300, 52),
