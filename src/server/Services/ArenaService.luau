@@ -115,21 +115,21 @@ local function buildingFacade(parent: Instance, origin: Vector3, side: string, h
 
 	-- Janelas escuras e grades simples quebram a aparência de uma parede lisa.
 	for i = -2, 2 do
-		local windowCF = cf * CFrame.new(i * 14, 3.8, -1.08)
+		local windowCF = cf * CFrame.new(i * 14, 3.8, 1.08)
 		detail(parent, "WindowRecess", Vector3.new(8.5, 4.2, 0.12), windowCF, CONCRETE_DARK, Enum.Material.Metal)
-		detail(parent, "WindowGlass", Vector3.new(7.8, 3.4, 0.08), windowCF * CFrame.new(0, 0, -0.08), WINDOW, Enum.Material.Glass)
-		detail(parent, "WindowSill", Vector3.new(9, 0.28, 0.32), windowCF * CFrame.new(0, -2.15, -0.15), METAL, Enum.Material.Metal)
+		detail(parent, "WindowGlass", Vector3.new(7.8, 3.4, 0.08), windowCF * CFrame.new(0, 0, 0.08), WINDOW, Enum.Material.Glass)
+		detail(parent, "WindowSill", Vector3.new(9, 0.28, 0.32), windowCF * CFrame.new(0, -2.15, 0.15), METAL, Enum.Material.Metal)
 	end
 
 	-- Faixa comercial baixa: portas de aço e placas pintadas.
-	local shutter = detail(parent, "StoreShutter", Vector3.new(13, 5.2, 0.18), cf * CFrame.new(0, -5.3, -1.12), Color3.fromRGB(69, 68, 64), Enum.Material.Metal)
+	local shutter = detail(parent, "StoreShutter", Vector3.new(13, 5.2, 0.18), cf * CFrame.new(0, -5.3, 1.12), Color3.fromRGB(69, 68, 64), Enum.Material.Metal)
 	for i = 1, 8 do
-		detail(parent, "ShutterGroove", Vector3.new(12.8, 0.045, 0.04), shutter.CFrame * CFrame.new(0, -2.3 + i * 0.55, -0.12), Color3.fromRGB(39, 40, 40), Enum.Material.Metal)
+		detail(parent, "ShutterGroove", Vector3.new(12.8, 0.045, 0.04), shutter.CFrame * CFrame.new(0, -2.3 + i * 0.55, 0.12), Color3.fromRGB(39, 40, 40), Enum.Material.Metal)
 	end
 
 	if side == "Back" then
-		local sign = detail(parent, "GraffitiBoard", Vector3.new(20, 4.5, 0.15), cf * CFrame.new(-20, -4.0, -1.2), Color3.fromRGB(48, 45, 41), Enum.Material.WoodPlanks)
-		surfaceText(sign, Enum.NormalId.Front, "MANOPLA DE RUA", "PÁTIO 09  /  TREINO")
+		local sign = detail(parent, "GraffitiBoard", Vector3.new(20, 4.5, 0.15), cf * CFrame.new(-20, -4.0, 1.2), Color3.fromRGB(48, 45, 41), Enum.Material.WoodPlanks)
+		surfaceText(sign, Enum.NormalId.Back, "MANOPLA DE RUA", "PÁTIO 09  /  TREINO")
 	end
 end
 
