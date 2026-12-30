@@ -436,4 +436,71 @@ function VFX.aura(character: Model): (() -> ())?
 	end
 end
 
+
+-- Impactos de combate: linguagem visual de traços, anéis e pulsos, sem partes físicas.
+function VFX.combatImpact(character: Model, combo: number, variant: string)
+	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local hand = character:FindFirstChild("RightHand") :: BasePart?
+	if not (root and hand) then return end
+	local direction = root.CFrame.LookVector
+	local point = hand.Position + direction * 0.8
+	local color = if combo % 2 == 0 then C.Violeta else C.Ciano
+	if variant == "Uppercut" then
+		VFX.ring(CFrame.new(point) * CFrame.Angles(0, 0, math.rad(90)), 0.25, 2.8, 0.3, C.Ciano, 0.16)
+		VFX.scribbles(point, C.Ciano, 12, 3.4)
+		VFX.shockwave(point, 3.2, 0.28, C.Violeta)
+	elseif variant == "Downslam" then
+		local floor = CFrame.new(root.Position - Vector3.new(0, 2.6, 0))
+		VFX.ring(floor, 0.7, 4.8, 0.34, C.Violeta, 0.24)
+		VFX.scribbles(point, C.Cyan or C.Ciano, 15, 4)
+	else
+		local cf = CFrame.lookAt(point, point + direction) * CFrame.Angles(math.rad(90), 0, 0)
+		VFX.ring(cf, 0.25, 2.0 + combo * 0.45, 0.24, color, 0.14)
+		VFX.scribbles(point, color, 7 + combo, 2.5 + combo * 0.25)
+		VFX.burst(point, color, 10 + combo * 3, 0.35, 10 + combo * 2)
+	end
+	if combo == 4 then VFX.impactFrame(point) end
+end
+
+function VFX.block(character: Model)
+	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then return end
+	local point = root.Position + root.CFrame.LookVector * 1.4 + Vector3.new(0, 1.2, 0)
+	VFX.ring(CFrame.lookAt(point, point + root.CFrame.LookVector) * CFrame.Angles(math.rad(90), 0, 0), 0.55, 1.8, 0.22, C.Ciano, 0.12)
+	VFX.burst(point, C.Ciano, 10, 0.28, 7)
+end
+
+function VFX.dash(character: Model, direction: string)
+	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then return end
+	local dir = if direction == "Back" then -root.CFrame.LookVector
+		elseif direction == "Left" then -root.CFrame.RightVector
+		elseif direction == "Right" then root.CFrame.RightVector
+		else root.CFrame.LookVector
+	local origin = root.Position - dir * 1.3 + Vector3.new(0, 0.7, 0)
+	VFX.scribbles(origin, C.Ciano, 9, 3.2)
+	VFX.ring(CFrame.new(origin), 0.35, 1.5, 0.2, C.Violeta, 0.12)
+end
+
+function VFX.skill(character: Model, skillId: string)
+	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local hand = character:FindFirstChild("RightHand") :: BasePart?
+	if not (root and hand) then return end
+	if skillId == "Skill1" then
+		VFX.pulse(character, 1)
+	elseif skillId == "Skill2" then
+		local center = root.Position + Vector3.new(0, 1.1, 0)
+		VFX.ring(CFrame.new(center), 1.2, 8, 0.48, C.Ciano, 0.2)
+		VFX.ring(CFrame.new(center) * CFrame.Angles(math.rad(90), 0, math.rad(25)), 1, 6.6, 0.56, C.Violeta, 0.16)
+		VFX.burst(center, C.Ciano, 35, 0.55, 15)
+	elseif skillId == "Skill3" then
+		VFX.dash(character, "Forward")
+		VFX.shockwave(root.Position, 4.5, 0.3, C.Ciano)
+		VFX.scribbles(hand.Position, C.Violeta, 18, 4)
+	elseif skillId == "Skill4" then
+		VFX.specialRise(character)
+		VFX.specialImpact(character)
+	end
+end
+
 return VFX
