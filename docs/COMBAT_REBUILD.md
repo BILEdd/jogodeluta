@@ -32,6 +32,7 @@ Branch: rebuild/pulso-astral-combat
 - Espaço durante o quarto M1 no chão: uppercut.
 - Quarto M1 enquanto estiver no ar: downslam.
 - F pressionado: bloquear.
+- T perto do dummy: reiniciar o treinamento.
 - Q: dash na direção de movimento; parado, dash frontal.
 - 1, 2, 3, 4: habilidades.
 - H: painel de controles.
