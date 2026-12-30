@@ -53,6 +53,6 @@ for i, y in enumerate((-0.22, 0.22), 1):
 add("FivelaBase", "F", "plate", (0.12, 0.19, 0.24), (0.73, -0.31, 0.00), ACO_CLARO)
 add("FivelaCentro", "F", "plate", (0.045, 0.10, 0.12), (0.80, -0.31, 0.00), BRONZE)
 
-# Pequena sequência de elos decorativos, presos à braçadeira; não se soltam nem atuam como ferramenta.
-for i, z in enumerate((-0.28, -0.14, 0.00, 0.14, 0.28), 1):
-    add(f"EloOrnamental{i}", "F", "torus", (0.17, 0.12, 0.12), (0.76, 0.27, z), ACO_CLARO, (0, 0, 22 if i % 2 else -22))
+# Rebites menores na parte superior dão acabamento artesanal à peça.
+for i, z in enumerate((-0.24, -0.08, 0.08, 0.24), 1):
+    add(f"RebiteTopo{i}", "F", "sphere", (0.055, 0.055, 0.055), (0.77, 0.32, z), BRONZE)
