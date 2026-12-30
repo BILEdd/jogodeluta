@@ -66,7 +66,7 @@ O gerador cria:
 - assets/models/PulsoAstralVFX.fbx
 - src/shared/Config/GloveData.luau
 
-Os previews são salvos em assets/images. O projeto precisa importar os FBX em ReplicatedStorage/PulsoAstralAssets antes de usar os meshes finais em Play.
+Os previews são salvos em assets/images com os nomes ManoplaRua_frente.png, ManoplaRua_lateral.png, ManoplaRua_traseira.png e ManoplaRua_detalhe_aco.png. O projeto precisa importar os FBX em ReplicatedStorage/PulsoAstralAssets antes de usar os meshes finais em Play.
 
 ## Figma
 O arquivo assets/ui/05_combat_hud.svg é um layout vetorial editável que pode ser importado no Figma. Nenhum arquivo .fig foi publicado.
