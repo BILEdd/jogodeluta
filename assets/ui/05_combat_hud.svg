@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+<defs>
+  <linearGradient id="energy" x1="0" x2="1"><stop offset="0" stop-color="#8B6CFF"/><stop offset="1" stop-color="#5CE5EF"/></linearGradient>
+  <linearGradient id="panel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#172235"/><stop offset="1" stop-color="#09101B"/></linearGradient>
+  <filter id="glow"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect width="1920" height="1080" fill="#080D16"/>
+<g font-family="Arial, sans-serif">
+  <rect x="62" y="850" width="340" height="150" rx="20" fill="url(#panel)" stroke="#36536F"/>
+  <text x="92" y="894" fill="#5CE5EF" font-size="23" font-weight="bold" letter-spacing="5">P U L S O  A S T R A L</text>
+  <text x="92" y="927" fill="#8EA0B7" font-size="15" letter-spacing="2">COMBAT STYLE / R15</text>
+  <rect x="92" y="955" width="280" height="12" rx="6" fill="#26374E"/>
+  <rect x="92" y="955" width="236" height="12" rx="6" fill="url(#energy)" filter="url(#glow)"/>
+  <text x="92" y="986" fill="#EFF6FF" font-size="15" font-weight="bold">84 / 100 ENERGY</text>
+  <rect x="575" y="858" width="770" height="142" rx="22" fill="url(#panel)" stroke="#36536F"/>
+  <g>
+    <rect x="599" y="880" width="170" height="98" rx="14" fill="#1B2536" stroke="#36536F"/>
+    <text x="619" y="909" fill="#F2C677" font-size="16" font-weight="bold">1</text><text x="683" y="922" fill="#5CE5EF" font-size="32">✦</text>
+    <text x="619" y="958" fill="#EFF6FF" font-size="15" font-weight="bold">PULSO RESSONANTE</text>
+    <rect x="782" y="880" width="170" height="98" rx="14" fill="#1B2536" stroke="#36536F"/>
+    <text x="802" y="909" fill="#F2C677" font-size="16" font-weight="bold">2</text><text x="866" y="922" fill="#5CE5EF" font-size="32">◎</text>
+    <text x="802" y="958" fill="#EFF6FF" font-size="15" font-weight="bold">ÓRBITA CONDUTORA</text>
+    <rect x="965" y="880" width="170" height="98" rx="14" fill="#1B2536" stroke="#36536F"/>
+    <text x="985" y="909" fill="#F2C677" font-size="16" font-weight="bold">3</text><text x="1049" y="922" fill="#5CE5EF" font-size="32">➤</text>
+    <text x="985" y="958" fill="#EFF6FF" font-size="14" font-weight="bold">PASSO DE SOBRECARGA</text>
+    <rect x="1148" y="880" width="170" height="98" rx="14" fill="#1B2536" stroke="#8B6CFF"/>
+    <text x="1168" y="909" fill="#F2C677" font-size="16" font-weight="bold">4</text><text x="1232" y="922" fill="#A175FF" font-size="32">✧</text>
+    <text x="1168" y="958" fill="#EFF6FF" font-size="15" font-weight="bold">COLAPSO ASTRAL</text>
+  </g>
+  <text x="1470" y="900" fill="#EFF6FF" font-size="18" font-weight="bold">COMBAT INPUT</text>
+  <text x="1470" y="936" fill="#8EA0B7" font-size="17">M1  Ataque básico</text>
+  <text x="1470" y="968" fill="#8EA0B7" font-size="17">F  Bloquear  ·  Q  Dash</text>
+  <text x="1470" y="1000" fill="#8EA0B7" font-size="17">1 – 4  Habilidades</text>
+</g>
+</svg>
