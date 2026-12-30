@@ -147,7 +147,7 @@ function HUD.setQualityText(name: string)
 	qualityButton.Text = "Qualidade: " .. name
 end
 
-local function createSkillSlot(parent: Instance, slotData: HudConfig.Slot, index: number, width: number, height: number)
+local function createSkillSlot(parent: Instance, slotData: { ability: string?, keyName: string }, index: number, width: number, height: number)
 	local x = 8 + (index - 1) * (width + 7)
 	local position = UDim2.fromOffset(x, 0)
 	local size = UDim2.fromOffset(width, height)
@@ -316,14 +316,9 @@ function HUD.init(handlers: Callbacks)
 			control.AnchorPoint = Vector2.new(1, 0.5)
 			control.TextSize = if item.ability == "Pulse" then 12 else 10
 			control.BackgroundColor3 = Theme.Painel
-			control.Activated:Connect(function()
-				if item.ability == "Dash" then
-					callbacks.press("Dash")
-				else
-					callbacks.press(item.ability)
-				end
-			end)
-			if item.ability ~= "Dash" then
+			if item.ability == "Dash" then
+				control.Activated:Connect(function() callbacks.press("Dash") end)
+			else
 				bindHold(control, item.ability)
 			end
 		end
