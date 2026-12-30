@@ -18,7 +18,13 @@ local fill: Frame? = nil
 local highlight: Highlight? = nil
 local hitStamp = 0
 
-local NAMES = { Pulse = "PULSO", Charge = "CARGA ASTRAL", Special = "NOVA INTERIOR" }
+local NAMES = {
+	M1 = "COMBO M1",
+	Skill1 = "PULSO RESSONANTE",
+	Skill2 = "ÓRBITA CONDUTORA",
+	Skill3 = "PASSO DE SOBRECARGA",
+	Skill4 = "COLAPSO ASTRAL",
+}
 
 local function label(parent: Instance, y: number, h: number, size: number, color: Color3): TextLabel
 	local t = Instance.new("TextLabel")
@@ -142,7 +148,7 @@ function DummyService.register(player: Player, from: BasePart, ability: string, 
 		return
 	end
 	-- a especial é em área; as outras exigem estar de frente
-	if ability ~= "Special" and delta.Magnitude > 1 and from.CFrame.LookVector:Dot(delta.Unit) < 0.5 then
+	if ability ~= "Skill2" and ability ~= "Skill4" and delta.Magnitude > 1 and from.CFrame.LookVector:Dot(delta.Unit) < 0.35 then
 		return
 	end
 
