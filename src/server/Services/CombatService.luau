@@ -74,6 +74,35 @@ local function stopBlock(_player: Player, character: Model, state: State)
 	broadcast("BlockEnd", character)
 end
 
+local stunSerial: { [Model]: number } = {}
+
+local function applyHitstun(target: Model, humanoid: Humanoid, duration: number)
+	local targetPlayer = Players:GetPlayerFromCharacter(target)
+	local targetState = targetPlayer and stateFor(targetPlayer) or nil
+	if targetState then
+		if targetState.blocking then stopBlock(targetPlayer :: Player, target, targetState) end
+		targetState.busyUntil = math.max(targetState.busyUntil, now() + duration)
+	end
+
+	local savedSpeed = target:GetAttribute("CombatStunSavedWalkSpeed")
+	if type(savedSpeed) ~= "number" then
+		savedSpeed = humanoid.WalkSpeed
+		target:SetAttribute("CombatStunSavedWalkSpeed", savedSpeed)
+	end
+	local serial = (stunSerial[target] or 0) + 1
+	stunSerial[target] = serial
+	humanoid.WalkSpeed = 0
+	humanoid.JumpPower = 0
+	task.delay(duration, function()
+		if stunSerial[target] ~= serial or not target.Parent or not humanoid.Parent then return end
+		local restore = target:GetAttribute("CombatStunSavedWalkSpeed")
+		if type(restore) == "number" then humanoid.WalkSpeed = restore end
+		humanoid.JumpPower = 50
+		target:SetAttribute("CombatStunSavedWalkSpeed", nil)
+		if targetPlayer then sync(targetPlayer) end
+	end)
+end
+
 local function isBlockingFacing(targetRoot: BasePart, attackerPosition: Vector3): boolean
 	local towardAttacker = attackerPosition - targetRoot.Position
 	if towardAttacker.Magnitude < 0.01 then return true end
@@ -112,6 +141,7 @@ local function applyHit(player: Player, spec: { [string]: any }, actionName: str
 				else
 					humanoid:TakeDamage(spec.damage or 4)
 					target:SetAttribute("CombatLastHitAt", now())
+					applyHitstun(target, humanoid, spec.stun or 0.22)
 					broadcast("Hit", target, { source = character, action = actionName })
 					if spec.launch and spec.launch > 0 then
 						targetRoot.AssemblyLinearVelocity += root.CFrame.LookVector * spec.launch + Vector3.new(0, spec.lift or 0, 0)
@@ -257,6 +287,8 @@ local function watch(player: Player)
 		state.comboUntil = 0
 		state.busyUntil = 0
 		state.blocking = false
+		state.walkSpeedBeforeBlock = nil
+		state.lastDash = 0
 		state.attackQueued = false
 		StyleService.unequip(player)
 		character:SetAttribute("CombatBlocking", false)
