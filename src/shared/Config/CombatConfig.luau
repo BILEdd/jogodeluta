@@ -13,7 +13,7 @@ local CombatConfig = {
 		Uppercut = { animation = "Uppercut", hitAt = 0.28, damage = 7, range = 5.5, width = 4.5, height = 5.0, y = 0.7, launch = 5, lift = 27, lock = 0.42 },
 		Downslam = { animation = "Downslam", hitAt = 0.3, damage = 7, range = 5.8, width = 5.0, height = 5.5, y = -0.8, launch = 4, lift = -10, lock = 0.44 },
 	},
-	Block = { FrontDot = 0.28 },
+	Block = { FrontDot = 0.28, WalkSpeedMultiplier = 0.55 },
 	Dash = {
 		Cooldown = 0.85,
 		Duration = 0.18,
