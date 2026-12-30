@@ -1,40 +1,28 @@
-# Referências de combate — Pulso Astral
+# Referências de combate — Manopla de Rua
 
-Este documento registra referências de estudo. A implementação usa princípios gerais de ritmo, legibilidade e estrutura; não copia personagens, animações, modelos, cenas, efeitos ou identidade visual.
+A referência principal do combate é **Jujutsu Shenanigans**. A intenção é estudar ritmo, resposta dos personagens e clareza dos comandos, sem copiar personagens, animações, modelos, mapas ou efeitos específicos.
 
-## Jujutsu Shenanigans
-- Página: https://www.roblox.com/games/9391468976/Jujutsu-Shenanigans
-- Vídeo de controles e movimentação: https://www.youtube.com/watch?v=vpJ4O1haXPA
+## Referência principal
+- Jujutsu Shenanigans: https://www.roblox.com/games/9391468976/Jujutsu-Shenanigans
+- Guia visual de controles/movimento: https://www.youtube.com/watch?v=vpJ4O1haXPA
 - Guia adicional: https://www.youtube.com/watch?v=Hc1opcmXqV0
 
-Pontos de estudo indicados pelo usuário:
-- M1 e variações de finalização.
-- Uppercut e downslam.
-- Block e leitura de direção.
-- Front dash e side dash.
-- Janela de combo e fluidez de entrada.
-- Resposta visual dos personagens.
+Pontos para comparar durante o teste no Studio:
+- Combo M1 de quatro etapas e leitura do golpe final.
+- Uppercut e downslam como variações do último golpe.
+- Block frontal e reação visual ao bloqueio.
+- Dash frontal e lateral.
+- Input buffer e continuidade do combo.
+- Hitstop curto, reação do alvo e recuperação entre ações.
+- Habilidades com animações e silhuetas fáceis de distinguir.
 
-## CALAMITY
-- Página: https://www.roblox.com/games/113191753203169/CALAMITY
-- Devlog: https://ttanon.com/@calamityrblx/video/7707296068308126996
-- Showcase: https://ttanon.com/@calamityrblx/video/7711083372075863317
-- Guia de controles: https://allthings.how/calamity-roblox-controls/
+Os tempos, valores e animações do projeto são autorais; os vídeos são referências de avaliação, não fontes para copiar quadros.
 
-Pontos de estudo:
-- Apresentação das habilidades.
-- Ritmo das animações.
-- Integração de câmera e VFX.
-- Composição, contraste e leitura visual.
-- Transição cinematográfica e encerramento.
+## Direção visual autoral
+- Cenário: pátio de rua, asfalto, fachadas de concreto, grades, postes e grafite.
+- Equipamento: braçadeira cosmética com couro envelhecido, bandagens de linho, placas de aço escurecido, rebites e detalhe de tecido vermelho.
+- Paleta: asfalto, carvão, couro marrom, aço gasto, tecido cru e vermelho queimado.
+- VFX: poeira, rastros curtos, riscos de impacto, pequenas faíscas e flashes de contraste.
+- Interface: painéis escuros, tipografia forte e acentos em vermelho queimado/bronze.
 
-## Decisões autorais
-- M1 possui quatro etapas, com variações de uppercut e downslam no quarto golpe.
-- Block possui checagem direcional e reduz a velocidade de movimento.
-- Dash é direcional e usa velocidade ajustada por direção.
-- As quatro habilidades possuem finalidade e cooldown próprios.
-- A luva usa carcaça grafite em camadas, núcleo ciano/violeta e detalhes metálicos.
-- Os elementos de corrente são pequenos elos ornamentais fixos no bracelete, sem função física.
-- Os VFX misturam malhas autorais do Blender, partículas e efeitos nativos do Roblox.
-
-Não foi feita uma análise quadro a quadro verificável dos vídeos nesta sessão. Faça a comparação final manualmente no Roblox Studio durante o playtest.
+Não usar núcleo brilhante, filamentos flutuantes, anéis holográficos ou estética cyberpunk. O visual precisa lembrar uma arena urbana de anime e não um laboratório sci-fi.
