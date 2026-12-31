@@ -2,6 +2,11 @@
   "name": "JogoDeLuta",
   "tree": {
     "$className": "DataModel",
+    "ServerStorage": {
+      "CityKit": {
+        "$path": "assets/city-kit/models/city-kit.rbxm"
+      }
+    },
     "ReplicatedStorage": {
       "Shared": {
         "$path": "src/shared"

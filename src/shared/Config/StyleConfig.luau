@@ -69,6 +69,8 @@ local StyleConfig = {
 		Enabled = true,
 		Origin = Vector3.new(0, 1, 0),
 		Size = 112,
+		Length = 280,
+		Width = 120,
 		TeleportOnSpawn = true,
 		AdjustLighting = true,
 	},

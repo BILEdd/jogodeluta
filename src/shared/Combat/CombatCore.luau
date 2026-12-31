@@ -11,6 +11,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared.Remotes.PulsoRemotes)
 local CombatDamage = require(Shared.Combat.CombatDamage)
 local CombatFighter = require(Shared.Combat.CombatFighter)
+local DestructionConfig = require(Shared.Config.DestructionConfig)
 
 local CombatCore = {}
 CombatCore._seq = 0
@@ -243,6 +244,70 @@ function CombatCore.fillSpec(spec: { [string]: any }): { [string]: any }
 	return spec
 end
 
+local destructionModule: any = nil
+
+local function destructionService(): any
+	if destructionModule then
+		return destructionModule
+	end
+	if not RunService:IsServer() then
+		return nil
+	end
+	local server = game:GetService("ServerScriptService"):FindFirstChild("Server")
+	local services = server and server:FindFirstChild("Services")
+	local module = services and services:FindFirstChild("DestructionService")
+	if module and module:IsA("ModuleScript") then
+		destructionModule = require(module)
+	end
+	return destructionModule
+end
+
+-- Qualquer golpe com dano fere pecas Destructible perto do impacto.
+function CombatCore.strikeWorld(attacker: any, spec: { [string]: any }, origin: Vector3, radius: number?)
+	if not RunService:IsServer() then
+		return
+	end
+	if spec.skipWorld == true or spec.kind == "Destroco" then
+		return
+	end
+	local damage = math.max(0, tonumber(spec.damage) or 0)
+	if damage <= 0 then
+		return
+	end
+	local attackerModel: Model? = if typeof(attacker) == "Instance" and attacker:IsA("Model") then attacker else nil
+	if attackerModel then
+		local stamp = now()
+		local last = attackerModel:GetAttribute("CombatWorldAt")
+		local lastKind = attackerModel:GetAttribute("CombatWorldKind")
+		if typeof(last) == "number" and lastKind == (spec.kind or spec.action) and stamp - last < 0.08 then
+			return
+		end
+		attackerModel:SetAttribute("CombatWorldAt", stamp)
+		attackerModel:SetAttribute("CombatWorldKind", spec.kind or spec.action or "Attack")
+	end
+	local service = destructionService()
+	if not service then
+		return
+	end
+	local reach = DestructionConfig.HitRadius
+	if typeof(spec.radius) == "number" then
+		reach = spec.radius
+	elseif typeof(radius) == "number" then
+		reach = radius
+	end
+	local direction = Vector3.new(0, 0, -1)
+	if attackerModel then
+		local root = CombatCore.rootOf(attackerModel)
+		if root then
+			local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
+			if look.Magnitude > 0.05 then
+				direction = look.Unit
+			end
+		end
+	end
+	service.hurtRadius(origin, reach, damage, direction * math.max(18, tonumber(spec.knockback) or 18) + Vector3.yAxis * 8)
+end
+
 -- Ativa uma hitbox e aplica os acertos de um golpe. Retorna os alvos acertados.
 function CombatCore.activate(attacker: Model, spec: { [string]: any }, opts: { [string]: any }?): { Model }
 	local root = CombatCore.rootOf(attacker)
@@ -278,6 +343,8 @@ function CombatCore.activate(attacker: Model, spec: { [string]: any }, opts: { [
 			table.insert(hits, target)
 		end
 	end
+	local impact = if spec.radius then root.Position else box.Position
+	CombatCore.strikeWorld(attacker, spec, impact, spec.radius or DestructionConfig.HitRadius)
 	return hits
 end
 
@@ -528,6 +595,10 @@ function CombatCore.applyHit(attacker: any, target: Model, spec: { [string]: any
 		})
 	end
 
+	if attackerModel and damage > 0 then
+		CombatCore.strikeWorld(attackerModel, spec, targetRoot.Position, DestructionConfig.HitRadius)
+	end
+
 	return true, knockout, blocked
 end
 
@@ -546,6 +617,7 @@ function CombatCore.resolveArea(attacker: Model, boxCFrame: CFrame, boxSize: Vec
 			hits += 1
 		end
 	end
+	CombatCore.strikeWorld(attacker, spec, boxCFrame.Position, DestructionConfig.HitRadius)
 	return hits
 end
 
@@ -559,6 +631,7 @@ function CombatCore.resolveRadius(attacker: Model, origin: Vector3, radius: numb
 			hits += 1
 		end
 	end
+	CombatCore.strikeWorld(attacker, spec, origin, radius)
 	return hits
 end
 

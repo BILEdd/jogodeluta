@@ -21,7 +21,8 @@ CombatResolver.activate = CombatCore.activate
 CombatResolver.beginAttack = CombatCore.beginAttack
 
 function CombatResolver.applyHit(attacker: Model, target: Model, spec: { [string]: any }): (boolean, boolean, boolean)
-	return CombatCore.applyHit(attacker, target, CombatCore.fillSpec(table.clone(spec)))
+	local filled = CombatCore.fillSpec(table.clone(spec))
+	return CombatCore.applyHit(attacker, target, filled)
 end
 
 function CombatResolver.resolveArea(attacker: Model, boxCFrame: CFrame, boxSize: Vector3, spec: { [string]: any }, opts: { [string]: any }?): number
