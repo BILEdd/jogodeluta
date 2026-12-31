@@ -192,17 +192,17 @@ function CombatResolver.tryCounter(attacker: Model, target: Model): boolean
 	return intercepted == true
 end
 
-function CombatResolver.applyHit(attacker: Model, target: Model, spec: { [string]: any }): (boolean, boolean)
+function CombatResolver.applyHit(attacker: Model, target: Model, spec: { [string]: any }): (boolean, boolean, boolean)
 	local attackerRoot = rootOf(attacker)
 	local targetRoot = rootOf(target)
 	local humanoid = humanoidOf(target)
 	local attackingHumanoid = humanoidOf(attacker)
 	if not attackerRoot or not targetRoot or not humanoid or humanoid.Health <= 0
 		or (attackingHumanoid and attackingHumanoid.Health <= 0) then
-		return false, false
+		return false, false, false
 	end
-	if not spec.ignoreForceField and target:FindFirstChildOfClass("ForceField") then return false, false end
-	if spec.checkCounter ~= false and CombatResolver.tryCounter(attacker, target) then return false, false end
+	if not spec.ignoreForceField and target:FindFirstChildOfClass("ForceField") then return false, false, false end
+	if spec.checkCounter ~= false and CombatResolver.tryCounter(attacker, target) then return false, false, false end
 
 	local direction = spec.direction or attackerRoot.CFrame.LookVector
 	direction = (direction * Vector3.new(1, 0, 1))
@@ -227,7 +227,7 @@ function CombatResolver.applyHit(attacker: Model, target: Model, spec: { [string
 		end
 	end
 
-	if not blocked and damage > 0 then
+	if damage > 0 then
 		if isTrainingDummy then
 			local actor: any = actorPlayer(attacker) or attacker
 			DummyService.hit(actor, damage, knock)
@@ -237,13 +237,15 @@ function CombatResolver.applyHit(attacker: Model, target: Model, spec: { [string
 			humanoid:TakeDamage(damage)
 		end
 		target:SetAttribute("CombatLastHitAt", workspace:GetServerTimeNow())
-		target:SetAttribute("Blocking", false)
-		target:SetAttribute("CombatBlocking", false)
-		if spec.stun and spec.stun > 0 then applyStun(target, humanoid, spec.stun) end
-		if spec.applyKnockback ~= false and not targetRoot.Anchored and knock.Magnitude > 0 then
-			targetRoot.AssemblyLinearVelocity += knock
+		if not blocked then
+			target:SetAttribute("Blocking", false)
+			target:SetAttribute("CombatBlocking", false)
+			if spec.stun and spec.stun > 0 then applyStun(target, humanoid, spec.stun) end
+			if spec.applyKnockback ~= false and not targetRoot.Anchored and knock.Magnitude > 0 then
+				targetRoot.AssemblyLinearVelocity += knock
+			end
+			attacker:SetAttribute("UltimoAcertoEm", workspace:GetServerTimeNow())
 		end
-		attacker:SetAttribute("UltimoAcertoEm", workspace:GetServerTimeNow())
 	end
 
 	if spec.broadcast ~= false or isTrainingDummy then
@@ -256,7 +258,7 @@ function CombatResolver.applyHit(attacker: Model, target: Model, spec: { [string
 		})
 	end
 
-	return true, knockout and not blocked
+	return true, knockout, blocked
 end
 
 function CombatResolver.resolveArea(attacker: Model, boxCFrame: CFrame, boxSize: Vector3, spec: { [string]: any }, opts: { [string]: any }?): number
