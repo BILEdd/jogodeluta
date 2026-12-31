@@ -273,8 +273,7 @@ function events.Hit(victim, data)
 			bump(victim)
 			charging = false
 			HUD.charge(false)
-			root.AssemblyLinearVelocity = data.knock
-			impulse(victim, data.knock, 0.16)
+			-- dano, stun e impulso são aplicados uma única vez pelo servidor.
 		end
 		AnimationController.play(victim, if isDummy then "DummyReact" else "Hit")
 	end
