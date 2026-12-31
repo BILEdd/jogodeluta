@@ -179,6 +179,7 @@ function CombatResolver.applyHit(attacker: Model, target: Model, spec: { [string
 	direction = (direction * Vector3.new(1, 0, 1))
 	direction = if direction.Magnitude > 0.01 then direction.Unit else Vector3.new(0, 0, -1)
 
+	local isTrainingDummy = CollectionService:HasTag(target, "PulsoDummy")
 	local blocking = target:GetAttribute("CombatBlocking") == true or target:GetAttribute("Blocking") == true
 	local towardAttacker = attackerRoot.Position - targetRoot.Position
 	local facesAttacker = towardAttacker.Magnitude < 0.01
@@ -198,7 +199,7 @@ function CombatResolver.applyHit(attacker: Model, target: Model, spec: { [string
 	end
 
 	if not blocked and damage > 0 then
-		if CollectionService:HasTag(target, "PulsoDummy") then
+		if isTrainingDummy then
 			local actor: any = actorPlayer(attacker) or attacker
 			DummyService.hit(actor, damage, knock)
 		elseif spec.nonlethal then
@@ -220,7 +221,7 @@ function CombatResolver.applyHit(attacker: Model, target: Model, spec: { [string
 		attacker:SetAttribute("UltimoAcertoEm", workspace:GetServerTimeNow())
 	end
 
-	if spec.broadcast ~= false then
+	if spec.broadcast ~= false or isTrainingDummy then
 		Remotes.get("Event"):FireAllClients("Hit", target, {
 			attacker = attacker,
 			kind = spec.kind or spec.action or "Attack",
