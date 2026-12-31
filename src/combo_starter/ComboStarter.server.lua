@@ -77,6 +77,7 @@ local function procurar(plr, char, raiz, dir)
 	return CombatResolver.findBestTarget(char, raiz.Position, C.Alcance + 3, dir, 0, {
 		maxVertical = 9,
 		lineOfSight = true,
+		respectTeams = not C.AcertaAliados,
 		predicate = function(model, _humanoid, targetRoot)
 			local targetPlayer = Players:GetPlayerFromCharacter(model)
 			local ally = targetPlayer and not C.AcertaAliados and plr.Team and plr.Team == targetPlayer.Team
