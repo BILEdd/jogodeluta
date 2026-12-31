@@ -394,6 +394,7 @@ function CombatResolver.launch(target: Model, attacker: Model, direction: Vector
 		velocity:Destroy()
 		attachment:Destroy()
 		target:SetAttribute("Atordoado", nil)
+		target:SetAttribute("AtordoadoAte", nil)
 		if opts.suspended ~= nil then target:SetAttribute("ExtSuspenso", nil) end
 		if isNpc then
 			humanoid.WalkSpeed = target:GetAttribute("VelOriginal") or savedSpeed
