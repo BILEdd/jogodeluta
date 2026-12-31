@@ -13,12 +13,14 @@ local StyleConfig = {
 			text = "Segure e solte: acerta duas vezes. Solte na faixa dourada para a Fenda Negra." },
 		Special = { name = "Rajada", key = Enum.KeyCode.R, keyName = "R", cost = 70, cooldown = 16,
 			text = "Oito socos alternados e um gancho ascendente." },
+		Extensor = { name = "Soco Extensor", key = Enum.KeyCode.V, keyName = "V", cost = 0, cooldown = 6,
+			text = "Segure para carregar e solte para avançar. O acerto lança o alvo e abre janela de combo." },
 		Dash = { name = "Investida", key = Enum.KeyCode.Q, keyName = "Q", cost = 10, cooldown = 1.8,
 			text = "Avanço rápido na direção em que você anda." },
 		Block = { name = "Defesa", key = Enum.KeyCode.F, keyName = "F", cost = 0, cooldown = 0.3,
 			text = "Segure: reduz o dano vindo da frente. A Fenda Negra atravessa." },
 	},
-	Order = { "Pulse", "Charge", "Special", "Dash", "Block" },
+	Order = { "Pulse", "Charge", "Special", "Extensor", "Dash", "Block" },
 
 	ComboWindow = 1.0,
 	ComboRecovery = 0.55, -- pausa extra depois do 4º golpe

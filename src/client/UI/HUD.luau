@@ -42,6 +42,7 @@ local chargeFill: Frame
 local slots: { [string]: SlotView } = {}
 local hints: { [string]: HintView } = {}
 local cooldowns: { [string]: number } = {}
+local customCooldowns: { [string]: number } = {}
 local energy = StyleConfig.EnergyMax
 local energyStamp = 0
 local chargeStart: number? = nil
@@ -287,11 +288,14 @@ function HUD.update(state: { equipped: boolean, energy: number, cooldowns: { [st
 	gui.Enabled = state.equipped
 	energy = state.energy
 	energyStamp = workspace:GetServerTimeNow()
-	cooldowns = state.cooldowns or {}
+	cooldowns = state.cooldowns
+	if state.reason then HUD.message(state.reason) end
+end
 
-	if state.reason then
-		HUD.message(state.reason)
-	end
+function HUD.cooldown(ability: string, duration: number)
+	local expiresAt = workspace:GetServerTimeNow() + duration
+	customCooldowns[ability] = expiresAt
+	cooldowns[ability] = expiresAt
 end
 
 function HUD.charge(active: boolean)
@@ -316,19 +320,65 @@ local function resize()
 		return
 	end
 
-	local viewport = camera.ViewportSize
-	local scale
-	if TOUCH then
-		scale = math.clamp(viewport.X / 420, 0.78, 1)
-	else
-		scale = math.clamp(math.min(viewport.X / 760, viewport.Y / 400), 0.65, 1)
-	end
+	local info = (StyleConfig.Abilities :: any)[ability]
+	local card = button(parent, "", size, position)
+	card.Name = "Skill_" .. ability
+	card.Text = ""
+	card.BackgroundColor3 = Theme.Painel
+	card.BackgroundTransparency = 0.08
+	card.AutoButtonColor = false
+	local stroke = make("UIStroke", {
+		Color = Theme.Borda, Thickness = 1, Transparency = 0.12,
+	}, card) :: UIStroke
+	label(card, slotData.keyName, 11, Theme.Destaque, Theme.Titulo, {
+		Position = UDim2.fromOffset(7, 5), Size = UDim2.fromOffset(22, 15),
+		TextXAlignment = Enum.TextXAlignment.Left,
+	})
+	local glyph = if ability == "Charge" then "◇" else "✦"
+	label(card, glyph, 25, Theme.Texto, Theme.Titulo, {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.43, 0),
+		Size = UDim2.fromOffset(34, 34), TextXAlignment = Enum.TextXAlignment.Center,
+	})
+	label(card, info.name, 10, Theme.Texto, Theme.Forte, {
+		AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -5),
+		Size = UDim2.new(1, -8, 0, 17), TextXAlignment = Enum.TextXAlignment.Center,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	})
+	local cover = make("Frame", {
+		AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1),
+		Size = UDim2.fromScale(1, 0), BackgroundColor3 = Theme.Contorno,
+		BackgroundTransparency = 0.22, BorderSizePixel = 0, ZIndex = 4,
+	}, card)
+	make("UICorner", { CornerRadius = UDim.new(0, 8) }, cover)
+	local timer = label(card, "", 19, Theme.Texto, Theme.Titulo, {
+		Size = UDim2.fromScale(1, 0.65), ZIndex = 5,
+		TextXAlignment = Enum.TextXAlignment.Center,
+	})
+	slots[ability] = { cover = cover, timer = timer, stroke = stroke }
+	bindHold(card, ability)
+end
 
-	local uiScale = root:FindFirstChildOfClass("UIScale")
-	if uiScale then
-		uiScale.Scale = scale
-		root.Size = UDim2.fromScale(1 / scale, 1 / scale)
-	end
+local function createRightHint(parent: Instance, hint: any, index: number)
+	local row = make("Frame", {
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -22, 0.5, (index - 2) * 42),
+		Size = UDim2.fromOffset(148, 32),
+		BackgroundTransparency = 1,
+	}, parent)
+	local text = label(row, hint.text, 14, Theme.Texto, Theme.Forte, {
+		AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -38, 0.5, 0),
+		Size = UDim2.fromOffset(92, 26), TextXAlignment = Enum.TextXAlignment.Right,
+	})
+	hints[hint.ability] = text
+	local key = make("Frame", {
+		AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0),
+		Size = UDim2.fromOffset(30, 28), BackgroundColor3 = Theme.Painel,
+		BorderSizePixel = 0,
+	}, row)
+	Theme.plate(key)
+	label(key, hint.keyName, 11, Theme.Texto, Theme.Titulo, {
+		Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center,
+	})
 end
 
 function HUD.init(handlers: Callbacks)
