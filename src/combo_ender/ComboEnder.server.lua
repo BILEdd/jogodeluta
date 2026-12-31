@@ -2,6 +2,7 @@
 -- Insira este modelo em ServerScriptService e aperte Play.
 -- G / X (controle) / botão ENDER. Ajustes em GolpeEnder > Config e Sequencia.
 local Players = game:GetService("Players")
+local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -131,6 +132,19 @@ local function executar(plr, char, dir, rapido, lista)
 	if not alvo or not vivo(alvo) or alvo:FindFirstChildOfClass("ForceField") then
 		evento:FireAllClients("Errou", char)
 		esperar(C.RecuperarErro)
+		return true
+	end
+
+	-- O dummy defensor não entra na coreografia: só recebe o golpe padronizado.
+	if CollectionService:HasTag(alvo, "PulsoDummy") then
+		local danoTotal = C.DanoFinal
+		for _, golpe in S.golpes do danoTotal += golpe.dano end
+		CombatResolver.applyHit(char, alvo, {
+			damage = danoTotal * C.EscalaDano, kind = "Ender",
+			knockback = 6, lift = 2, checkCounter = false,
+		})
+		liberar(char, lista[char])
+		lista[char] = nil
 		return true
 	end
 
