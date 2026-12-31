@@ -33,6 +33,7 @@ local chargeFill: Frame
 local slots: { [string]: SlotView } = {}
 local hints: { [string]: TextLabel } = {}
 local cooldowns: { [string]: number } = {}
+local customCooldowns: { [string]: number } = {}
 local energy = StyleConfig.EnergyMax
 local energyStamp = 0
 local chargeStart: number? = nil
@@ -129,8 +130,22 @@ function HUD.update(state: { equipped: boolean, energy: number, cooldowns: { [st
 	gui.Enabled = state.equipped
 	energy = state.energy
 	energyStamp = workspace:GetServerTimeNow()
-	cooldowns = state.cooldowns
+	cooldowns = table.clone(state.cooldowns)
+	local now = workspace:GetServerTimeNow()
+	for ability, expiresAt in customCooldowns do
+		if expiresAt > now then
+			cooldowns[ability] = math.max(cooldowns[ability] or 0, expiresAt)
+		else
+			customCooldowns[ability] = nil
+		end
+	end
 	if state.reason then HUD.message(state.reason) end
+end
+
+function HUD.cooldown(ability: string, duration: number)
+	local expiresAt = workspace:GetServerTimeNow() + duration
+	customCooldowns[ability] = expiresAt
+	cooldowns[ability] = expiresAt
 end
 
 function HUD.charge(active: boolean)
@@ -184,7 +199,7 @@ local function createSkillSlot(parent: Instance, slotData: { ability: string?, k
 		Position = UDim2.fromOffset(7, 5), Size = UDim2.fromOffset(22, 15),
 		TextXAlignment = Enum.TextXAlignment.Left,
 	})
-	local glyph = if ability == "Charge" then "◇" else "✦"
+	local glyph = if ability == "Extensor" then "✊" elseif ability == "Charge" then "◇" else "✦"
 	label(card, glyph, 25, Theme.Texto, Theme.Titulo, {
 		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.43, 0),
 		Size = UDim2.fromOffset(34, 34), TextXAlignment = Enum.TextXAlignment.Center,
