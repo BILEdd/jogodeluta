@@ -237,6 +237,11 @@ function events.Special(character, _, mine)
 	end
 end
 
+function events.DummyAttack(character, data)
+	if not character or not character.Parent then return end
+	AnimationController.play(character, if data and data.animation then data.animation else "Pulse1")
+end
+
 function events.Dash(character, _, mine)
 	bump(character)
 	AnimationController.play(character, "Dash")
