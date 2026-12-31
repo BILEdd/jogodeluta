@@ -95,6 +95,7 @@ local function arremessar(alvo, defensor, dir, nocaute)
 		hoverForward = 16,
 		hoverY = -12,
 		knockout = nocaute,
+		remote = evento,
 	})
 end
 
