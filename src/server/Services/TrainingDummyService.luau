@@ -57,25 +57,25 @@ local function nearestPlayer(position: Vector3): (Player?, Model?, BasePart?)
 	return bestPlayer, bestCharacter, bestRoot
 end
 
-local function strike(model: Model, target: Model, targetRoot: BasePart)
-	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
-	local humanoid = target:FindFirstChildOfClass("Humanoid")
-	if not humanoid or humanoid.Health <= 0 then return end
-
-	local direction = (targetRoot.Position - root.Position) * Vector3.new(1, 0, 1)
-	if direction.Magnitude < 0.01 then return end
-	direction = direction.Unit
-	root.CFrame = CFrame.lookAt(root.Position, root.Position + direction)
+local function strike(model: Model)
+	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then return end
 	Remotes.get("Event"):FireAllClients("DummyAttack", model, { animation = "Pulse1" })
 
 	task.delay(0.22, function()
-		if not model.Parent or not target.Parent or humanoid.Health <= 0 then return end
-		local currentRoot = target:FindFirstChild("HumanoidRootPart")
-		if not (currentRoot and currentRoot:IsA("BasePart")) then return end
-		if (currentRoot.Position - root.Position).Magnitude > 9 then return end
-		local facing = root.CFrame.LookVector:Dot((currentRoot.Position - root.Position).Unit)
-		if facing < 0.45 then return end
-
+		if not model.Parent or not root.Parent then return end
+		local box = root.CFrame * CFrame.new(0, 0, -4)
+		local targets = CombatResolver.queryBox(model, box, Vector3.new(5, 5, 8), {
+			playersOnly = true,
+			maxTargets = 1,
+			maxDistance = 9,
+			maxVertical = 6,
+			direction = root.CFrame.LookVector,
+			minDot = 0.45,
+			lineOfSight = true,
+		})
+		local target = targets[1]
+		if not target then return end
 		CombatResolver.applyHit(model, target, {
 			damage = 8,
 			stun = 0.35,
@@ -94,9 +94,9 @@ function TrainingDummyService.start()
 		while model.Parent do
 			local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if root then
-				local _, target, targetRoot = nearestPlayer(root.Position)
+				local _, target = nearestPlayer(root.Position)
 				if target and targetRoot then
-					strike(model, target, targetRoot)
+					strike(model)
 					task.wait(1.65)
 				else
 					-- socos no ar enquanto aguarda alguém chegar
