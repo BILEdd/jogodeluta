@@ -4,6 +4,8 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+local CombatResolver = require(ServerScriptService:WaitForChild("Server"):WaitForChild("Services"):WaitForChild("CombatResolver"))
 
 local mod = ReplicatedStorage:WaitForChild("GolpeEnder")
 local C = require(mod.Config)
@@ -71,38 +73,23 @@ local function liberar(char, info)
 end
 
 local function procurar(plr, char, raiz, dir)
-	local melhor, nota
-	local vistos = {}
-	local op = OverlapParams.new()
-	op.FilterType = Enum.RaycastFilterType.Exclude
-	op.FilterDescendantsInstances = { char }
-	for _, p in workspace:GetPartBoundsInRadius(raiz.Position, C.DistanciaInvestida, op) do
-		local m = p:FindFirstAncestorOfClass("Model")
-		while m and not m:FindFirstChildOfClass("Humanoid") do m = m:FindFirstAncestorOfClass("Model") end
-		if m and not vistos[m] then
-			vistos[m] = true
-			local h, r = vivo(m)
-			local outro = Players:GetPlayerFromCharacter(m)
-			local aliado = outro and not C.AcertaAliados and plr.Team and plr.Team == outro.Team
-			local ff = m:FindFirstChildOfClass("ForceField")
-			if h and not aliado and not ff and not r.Anchored then
-				local d = (r.Position - raiz.Position) * Vector3.new(1, 0, 1)
-				local alinhado = d.Magnitude > 0.1 and d.Unit:Dot(dir) or 1
-				if alinhado > 0.8 and math.abs(r.Position.Y - raiz.Position.Y) < 9
-					and not workspace:Raycast(raiz.Position, r.Position - raiz.Position, filtro(char, m)) then
-					local n = d.Magnitude * (2 - alinhado)
-					if not nota or n < nota then melhor, nota = m, n end
-				end
-			end
-		end
-	end
-	return melhor
+	return CombatResolver.findBestTarget(char, raiz.Position, C.DistanciaInvestida, dir, 0, {
+		maxVertical = 9,
+		lineOfSight = true,
+		predicate = function(model, _humanoid, targetRoot)
+			local targetPlayer = Players:GetPlayerFromCharacter(model)
+			local ally = targetPlayer and not C.AcertaAliados and plr.Team and plr.Team == targetPlayer.Team
+			local delta = (targetRoot.Position - raiz.Position) * Vector3.new(1, 0, 1)
+			local aligned = delta.Magnitude > 0.1 and delta.Unit:Dot(dir) or 1
+			local anchoredPlayer = targetPlayer ~= nil and targetRoot.Anchored
+			return not ally and not anchoredPlayer and not model:FindFirstChildOfClass("ForceField")
+				and aligned > 0.8
+		end,
+	})
 end
 
--- integração com o Counter (não faz nada se ele não estiver instalado)
 local function contraAtacado(atacante, alvo)
-	local f = game:GetService("ServerStorage"):FindFirstChild("TentarContraAtaque")
-	return f ~= nil and f:Invoke(atacante, alvo) == true
+	return CombatResolver.tryCounter(atacante, alvo)
 end
 
 local function executar(plr, char, dir, rapido, lista)
@@ -167,7 +154,7 @@ local function executar(plr, char, dir, rapido, lista)
 	local function ate(t) return esperar(t - (os.clock() - t0)) and vivo(alvo) ~= nil end
 	for _, g in S.golpes do
 		if not ate(g.t) then return end
-		vh.Health = math.max(vh.Health - g.dano * C.EscalaDano, 1) -- o nocaute fica para o golpe final
+		CombatResolver.applyHit(char, alvo, { damage = g.dano * C.EscalaDano, kind = "Ender", nonlethal = true, ignoreForceField = true, ignoreBlock = true, checkCounter = false, applyKnockback = false, broadcast = false })
 		local avanco = g.avanco
 		if workspace:Raycast(posV, dir * (avanco + 1.5), params) then avanco = 0 end
 		posV += dir * avanco
@@ -181,41 +168,27 @@ local function executar(plr, char, dir, rapido, lista)
 	task.wait(0.16) -- hit-stop
 	if not vivo(alvo) then return end
 	-- se for nocaute, a morte só acontece depois do voo
-	local nocaute = vh.Health - C.DanoFinal * C.EscalaDano <= 0
-	vh.Health = nocaute and 1 or vh.Health - C.DanoFinal * C.EscalaDano
+	local _, nocaute = CombatResolver.applyHit(char, alvo, {
+		damage = C.DanoFinal * C.EscalaDano, kind = "Ender", nonlethal = true,
+		ignoreForceField = true, ignoreBlock = true, checkCounter = false,
+		applyKnockback = false,
+	})
 	char:SetAttribute("UltimoAcertoEm", nil) -- ender encerra o combo
 
-	-- voo com arco, parando em paredes e no chão (vítima continua ancorada)
-	local vel = dir * C.LancarFrente + Vector3.new(0, C.LancarCima, 0)
-	local base = posV.Y
-	local voo = os.clock()
-	while os.clock() - voo < C.TempoVoo do
-		local dt = RunService.Heartbeat:Wait()
-		if ativos[plr] ~= lista or not alvo.Parent then return end
-		vel = Vector3.new(vel.X * math.exp(-2.5 * dt), vel.Y - 95 * dt, vel.Z * math.exp(-2.5 * dt))
-		local passo = vel * dt
-		local h = Vector3.new(passo.X, 0, passo.Z)
-		if h.Magnitude > 0.01 then
-			local hit = workspace:Raycast(posV, h + h.Unit * 2, params)
-			if hit then
-				evento:FireAllClients("Parede", hit.Position, hit.Normal)
-				vel = Vector3.new(0, math.min(vel.Y, 0), 0)
-				passo = Vector3.new(0, passo.Y, 0)
-			end
-		end
-		posV += passo
-		if posV.Y < base then posV = Vector3.new(posV.X, base, posV.Z) end
-		vr.CFrame = CFrame.lookAt(posV, posV - dir)
-	end
-	local queda = noChao(vh, vr, posV, params)
-	vr.CFrame = CFrame.lookAt(queda, queda - dir)
-	if nocaute then vh.Health = 0 end
-
-	-- o atacante fica livre; o alvo segue caído e protegido
+	-- A mesma rotina de lançamento é usada pelo Starter, Extender e Counter.
+	local launchDuration = CombatResolver.launch(alvo, char, dir, {
+		forwardSpeed = C.LancarFrente,
+		upSpeed = C.LancarCima,
+		duration = C.TempoVoo,
+		gravity = 95,
+		horizontalDrag = 2.5,
+		wallEvent = "Parede",
+		knockout = nocaute,
+	})
 	liberar(char, lista[char])
 	lista[char] = nil
 	char:SetAttribute("EnderAtivo", nil)
-	return esperar(C.TempoCaido + C.TempoLevantar)
+	return esperar(math.max(C.TempoCaido + C.TempoLevantar, launchDuration))
 end
 
 evento.OnServerEvent:Connect(function(plr, acao, dir)
