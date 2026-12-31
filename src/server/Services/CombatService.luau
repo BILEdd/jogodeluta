@@ -89,9 +89,11 @@ local function applyHit(player: Player, spec: { [string]: any }, actionName: str
 	local queryOptions = {
 		maxVertical = 6,
 		lineOfSight = true,
-		direction = root.CFrame.LookVector,
-		minDot = spec.cone or 0.0,
 	}
+	if not spec.radius then
+		queryOptions.direction = root.CFrame.LookVector
+		queryOptions.minDot = spec.cone or 0.0
+	end
 	if spec.radius then
 		CombatResolver.resolveRadius(character, root.Position, spec.radius, hitSpec, queryOptions)
 	else
