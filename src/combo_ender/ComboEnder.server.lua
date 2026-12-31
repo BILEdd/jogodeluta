@@ -198,6 +198,7 @@ local function executar(plr, char, dir, rapido, lista)
 		horizontalDrag = 2.5,
 		wallEvent = "Parede",
 		knockout = nocaute,
+		remote = evento,
 	})
 	liberar(char, lista[char])
 	lista[char] = nil
