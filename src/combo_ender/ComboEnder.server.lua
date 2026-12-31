@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 local CombatResolver = require(ServerScriptService:WaitForChild("Server"):WaitForChild("Services"):WaitForChild("CombatResolver"))
 local CombatCore = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Combat"):WaitForChild("CombatCore"))
+local CombatDamage = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Combat"):WaitForChild("CombatDamage"))
 
 local mod = ReplicatedStorage:WaitForChild("GolpeEnder")
 local C = require(mod.Config)
@@ -146,11 +147,10 @@ local function executar(plr, char, dir, rapido, lista)
 
 	-- O dummy defensor não entra na coreografia: só recebe o golpe padronizado.
 	if CollectionService:HasTag(alvo, "PulsoDummy") then
-		local danoTotal = C.DanoFinal
-		for _, golpe in S.golpes do danoTotal += golpe.dano end
+		local danoTotal = (CombatDamage.get("Ender").damage or C.DanoFinal)
+		for _, golpe in S.golpes do danoTotal += (CombatDamage.get("EnderHit").damage or golpe.dano) end
 		CombatResolver.applyHit(char, alvo, {
 			damage = danoTotal * C.EscalaDano, kind = "Ender",
-			damage = danoTotal * C.EscalaDano,
 			knockback = 6, lift = 2, checkCounter = false,
 		})
 		liberar(char, lista[char])
@@ -184,7 +184,7 @@ local function executar(plr, char, dir, rapido, lista)
 	local function ate(t) return esperar(t - (os.clock() - t0)) and vivo(alvo) ~= nil end
 	for _, g in S.golpes do
 		if not ate(g.t) then return end
-		CombatResolver.applyHit(char, alvo, { damage = g.dano * C.EscalaDano, kind = "Ender", step = g.t, nonlethal = true, ignoreForceField = true, ignoreBlock = true, checkCounter = false, applyKnockback = false, broadcast = false })
+		CombatResolver.applyHit(char, alvo, { damage = (CombatDamage.get("EnderHit").damage or g.dano) * C.EscalaDano, kind = "Ender", step = g.t, nonlethal = true, ignoreForceField = true, ignoreBlock = true, checkCounter = false, applyKnockback = false, broadcast = false })
 		local avanco = g.avanco
 		if workspace:Raycast(posV, dir * (avanco + 1.5), params) then avanco = 0 end
 		posV += dir * avanco
@@ -199,7 +199,7 @@ local function executar(plr, char, dir, rapido, lista)
 	if not vivo(alvo) then return end
 	-- se for nocaute, a morte só acontece depois do voo
 	local _, nocaute = CombatResolver.applyHit(char, alvo, {
-		damage = C.DanoFinal * C.EscalaDano, kind = "Ender", step = S.final, nonlethal = true,
+		damage = (CombatDamage.get("Ender").damage or C.DanoFinal) * C.EscalaDano, kind = "Ender", step = S.final, nonlethal = true,
 		ignoreForceField = true, ignoreBlock = true, checkCounter = false,
 		applyKnockback = false,
 	})

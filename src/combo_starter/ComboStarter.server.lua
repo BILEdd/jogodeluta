@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 local CombatResolver = require(ServerScriptService:WaitForChild("Server"):WaitForChild("Services"):WaitForChild("CombatResolver"))
 local CombatCore = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Combat"):WaitForChild("CombatCore"))
+local CombatDamage = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Combat"):WaitForChild("CombatDamage"))
 
 local mod = ReplicatedStorage:WaitForChild("GolpeAgarrao")
 local C = require(mod.Config)
@@ -166,8 +167,8 @@ local function executar(plr, char, dir, combo, lista)
 	-- O dummy defensor é estático: recebe o dano agregado, sem ser reposicionado.
 	if CollectionService:HasTag(alvo, "PulsoDummy") then
 		local escalaDummy = combo and C.EscalaExtender or C.EscalaStarter
-		local danoTotal = C.DanoArremesso
-		for _, golpe in S.golpes do danoTotal += golpe.dano end
+		local danoTotal = (CombatDamage.get("Starter").damage or C.DanoArremesso)
+		for _, golpe in S.golpes do danoTotal += (CombatDamage.get("StarterHit").damage or golpe.dano) end
 		CombatResolver.applyHit(char, alvo, {
 			damage = danoTotal * escalaDummy, kind = "Starter",
 			knockback = 5, lift = 1, checkCounter = false,
@@ -206,7 +207,7 @@ local function executar(plr, char, dir, combo, lista)
 	local function ate(t) return esperar(t - (os.clock() - t0)) and vivo(alvo) ~= nil end
 	for _, g in S.golpes do
 		if not ate(g.t) then return end
-		CombatResolver.applyHit(char, alvo, { damage = g.dano * escala, kind = "Starter", step = g.t, nonlethal = true, ignoreForceField = true, ignoreBlock = true, checkCounter = false, applyKnockback = false, broadcast = false })
+		CombatResolver.applyHit(char, alvo, { damage = (CombatDamage.get("StarterHit").damage or g.dano) * escala, kind = "Starter", step = g.t, nonlethal = true, ignoreForceField = true, ignoreBlock = true, checkCounter = false, applyKnockback = false, broadcast = false })
 		if not workspace:Raycast(posV, dir * (g.avanco + 1.5), params) then
 			posV += dir * g.avanco
 			posA += dir * g.avanco
@@ -226,7 +227,7 @@ local function executar(plr, char, dir, combo, lista)
 		local p = inicio + Vector3.yAxis * (k * k * 3.6) + dir * (k * k * 1.4)
 		vr.CFrame = CFrame.lookAt(p, p - dir)
 	end
-	local dano = C.DanoArremesso * escala
+	local dano = (CombatDamage.get("Starter").damage or C.DanoArremesso) * escala
 	local _, nocaute = CombatResolver.applyHit(char, alvo, {
 		damage = dano, kind = "Starter", step = S.puxar, nonlethal = true, ignoreForceField = true,
 		ignoreBlock = true, checkCounter = false, applyKnockback = false,

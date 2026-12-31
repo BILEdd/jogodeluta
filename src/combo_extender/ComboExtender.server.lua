@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 local CombatResolver = require(ServerScriptService:WaitForChild("Server"):WaitForChild("Services"):WaitForChild("CombatResolver"))
 local CombatCore = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Combat"):WaitForChild("CombatCore"))
+local CombatDamage = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Combat"):WaitForChild("CombatDamage"))
 
 local mod = ReplicatedStorage:WaitForChild("GolpeExtensor")
 local C = require(mod.Config)
@@ -120,8 +121,9 @@ local function golpear(plr, s, dir)
 			for _, alvo in alvos do
 				local h, r = partes(alvo)
 				local repetido = alvo:GetAttribute("ExtSuspenso") == true
+				local dmgInfo = CombatDamage.get(repetido and "ExtenderRepeat" or "Extender")
 				local applied, _, blocked = CombatResolver.applyHit(s.char, alvo, {
-					damage = repetido and C.DanoRepetido or C.Dano,
+					damage = dmgInfo.damage or (repetido and C.DanoRepetido or C.Dano),
 					kind = "Extender",
 					step = 1,
 					stun = 0.25,

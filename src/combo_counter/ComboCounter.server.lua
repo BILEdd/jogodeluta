@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 local CombatResolver = require(ServerScriptService:WaitForChild("Server"):WaitForChild("Services"):WaitForChild("CombatResolver"))
 local CombatCore = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Combat"):WaitForChild("CombatCore"))
+local CombatDamage = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Combat"):WaitForChild("CombatDamage"))
 
 local mod = ReplicatedStorage:WaitForChild("GolpeCounter")
 local C = require(mod.Config)
@@ -127,7 +128,7 @@ local function contraAtacar(plr, def, atk, especial, lista)
 	end
 
 	if not esperar(T.impacto) or not vivo(atk) then return end
-	local dano = C.Dano * (especial and C.BonusGolpeEspecial or 1)
+	local dano = (CombatDamage.get("Counter").damage or C.Dano) * (especial and C.BonusGolpeEspecial or 1)
 	local _, nocaute = CombatResolver.applyHit(def, atk, {
 		damage = dano, kind = "Counter", nonlethal = true, ignoreForceField = true,
 		ignoreBlock = true, checkCounter = false, applyKnockback = false,
