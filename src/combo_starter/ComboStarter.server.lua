@@ -107,6 +107,7 @@ local function arremessar(alvo, atacante, dir, nocaute)
 		hoverForward = C.QuiqueFrente,
 		hoverY = -3,
 		knockout = nocaute,
+		remote = evento,
 	})
 end
 
