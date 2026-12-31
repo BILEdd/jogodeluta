@@ -100,6 +100,7 @@ local function golpear(plr, s, dir)
 			Vector3.new(C.Largura, C.Altura, comp),
 			{
 				maxTargets = C.MaxAlvos,
+				respectTeams = not C.AcertaAliados,
 				excludeInstances = { workspace:FindFirstChild("VFX_Extensor") },
 				lineOfSight = true,
 				predicate = function(model, _humanoid, targetRoot)
