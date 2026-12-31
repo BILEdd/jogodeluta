@@ -136,7 +136,7 @@ function DummyService.spawn(at: CFrame)
 	DummyService.reset()
 end
 
-function DummyService.hit(player: Player, damage: number, knock: Vector3)
+function DummyService.hit(actor: Player | Model, damage: number, knock: Vector3)
 	local model = dummy
 	local root = model and model:FindFirstChild("HumanoidRootPart")
 	local start = home
@@ -152,7 +152,7 @@ function DummyService.hit(player: Player, damage: number, knock: Vector3)
 		statusLabel.Text = `{hits} acertos  •  {math.floor(total)} de dano`
 	end
 	if countLabel then
-		countLabel.Text = `último: {player.DisplayName}`
+		countLabel.Text = `último: {if actor:IsA("Player") then actor.DisplayName else actor.Name}`
 	end
 	if fill then
 		fill.Size = UDim2.fromScale(health / MAX_HEALTH, 1)
