@@ -171,6 +171,12 @@ local function executar(plr, char, dir, combo, lista)
 
 	-- 2. AGARRÃO
 	if contraAtacado(char, alvo) then return end
+	if CombatResolver.isBlockedByGuard(char, alvo) then
+		CombatResolver.reportBlocked(char, alvo, "Starter")
+		liberar(char, lista[char])
+		lista[char] = nil
+		return true
+	end
 	local vh, vr = vivo(alvo)
 	preparar(alvo, lista)
 	alvo:SetAttribute("AgarradoEm", agora())
