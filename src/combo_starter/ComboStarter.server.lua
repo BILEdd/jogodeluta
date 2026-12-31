@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 local CombatResolver = require(ServerScriptService:WaitForChild("Server"):WaitForChild("Services"):WaitForChild("CombatResolver"))
+local CombatCore = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Combat"):WaitForChild("CombatCore"))
 
 local mod = ReplicatedStorage:WaitForChild("GolpeAgarrao")
 local C = require(mod.Config)
@@ -74,10 +75,15 @@ local function liberar(char, info)
 end
 
 local function procurar(plr, char, raiz, dir)
-	return CombatResolver.findBestTarget(char, raiz.Position, C.Alcance + 3, dir, 0, {
+	-- Hitbox unica do CombatCore (caixa frontal). O filtro antigo vira predicate.
+	local box, size = CombatCore.frontBox(char, C.Alcance, 5.5, 6, 0.5)
+	local alvos = CombatCore.queryBox(char, box, size, {
 		maxVertical = 9,
 		lineOfSight = true,
+		maxTargets = 1,
 		respectTeams = not C.AcertaAliados,
+		direction = dir,
+		minDot = 0,
 		predicate = function(model, _humanoid, targetRoot)
 			local targetPlayer = Players:GetPlayerFromCharacter(model)
 			local ally = targetPlayer and not C.AcertaAliados and plr.Team and plr.Team == targetPlayer.Team
@@ -91,6 +97,7 @@ local function procurar(plr, char, raiz, dir)
 				and (aligned > 0.75 or delta.Magnitude < 3)
 		end,
 	})
+	return alvos[1]
 end
 
 -- Lançamento usa o mesmo executor físico de todos os outros golpes.
@@ -129,6 +136,7 @@ local function executar(plr, char, dir, combo, lista)
 	end
 
 	preparar(char, lista)
+	CombatCore.beginAttack(char, "Starter")
 	raiz.CFrame = CFrame.lookAt(raiz.Position, raiz.Position + dir)
 	evento:FireAllClients("Aproximar", char, dir, combo)
 	if not esperar(combo and C.PreparoExtender or C.PreparoStarter) then return end
@@ -198,7 +206,7 @@ local function executar(plr, char, dir, combo, lista)
 	local function ate(t) return esperar(t - (os.clock() - t0)) and vivo(alvo) ~= nil end
 	for _, g in S.golpes do
 		if not ate(g.t) then return end
-		CombatResolver.applyHit(char, alvo, { damage = g.dano * escala, kind = "Starter", nonlethal = true, ignoreForceField = true, ignoreBlock = true, checkCounter = false, applyKnockback = false, broadcast = false })
+		CombatResolver.applyHit(char, alvo, { damage = g.dano * escala, kind = "Starter", step = g.t, nonlethal = true, ignoreForceField = true, ignoreBlock = true, checkCounter = false, applyKnockback = false, broadcast = false })
 		if not workspace:Raycast(posV, dir * (g.avanco + 1.5), params) then
 			posV += dir * g.avanco
 			posA += dir * g.avanco
@@ -220,7 +228,7 @@ local function executar(plr, char, dir, combo, lista)
 	end
 	local dano = C.DanoArremesso * escala
 	local _, nocaute = CombatResolver.applyHit(char, alvo, {
-		damage = dano, kind = "Starter", nonlethal = true, ignoreForceField = true,
+		damage = dano, kind = "Starter", step = S.puxar, nonlethal = true, ignoreForceField = true,
 		ignoreBlock = true, checkCounter = false, applyKnockback = false,
 	})
 	liberar(alvo, lista[alvo])

@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 local CombatResolver = require(ServerScriptService:WaitForChild("Server"):WaitForChild("Services"):WaitForChild("CombatResolver"))
+local CombatCore = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Combat"):WaitForChild("CombatCore"))
 
 local mod = ReplicatedStorage:WaitForChild("GolpeEnder")
 local C = require(mod.Config)
@@ -74,10 +75,15 @@ local function liberar(char, info)
 end
 
 local function procurar(plr, char, raiz, dir)
-	return CombatResolver.findBestTarget(char, raiz.Position, C.DistanciaInvestida, dir, 0, {
+	-- Hitbox unica do CombatCore. Alcance de investida vira o comprimento da caixa.
+	local box, size = CombatCore.frontBox(char, C.DistanciaInvestida, 6, 6, 0.5)
+	local alvos = CombatCore.queryBox(char, box, size, {
 		maxVertical = 9,
 		lineOfSight = true,
+		maxTargets = 1,
 		respectTeams = not C.AcertaAliados,
+		direction = dir,
+		minDot = 0,
 		predicate = function(model, _humanoid, targetRoot)
 			local targetPlayer = Players:GetPlayerFromCharacter(model)
 			local ally = targetPlayer and not C.AcertaAliados and plr.Team and plr.Team == targetPlayer.Team
@@ -88,6 +94,7 @@ local function procurar(plr, char, raiz, dir)
 				and aligned > 0.8
 		end,
 	})
+	return alvos[1]
 end
 
 local function contraAtacado(atacante, alvo)
@@ -107,6 +114,7 @@ local function executar(plr, char, dir, rapido, lista)
 	end
 
 	preparar(char, lista)
+	CombatCore.beginAttack(char, "Ender")
 	raiz.CFrame = CFrame.lookAt(raiz.Position, raiz.Position + dir)
 	evento:FireAllClients("Ativar", char, rapido)
 	if not esperar(rapido and C.AtivacaoCombo or C.Ativacao) then return end
@@ -142,6 +150,7 @@ local function executar(plr, char, dir, rapido, lista)
 		for _, golpe in S.golpes do danoTotal += golpe.dano end
 		CombatResolver.applyHit(char, alvo, {
 			damage = danoTotal * C.EscalaDano, kind = "Ender",
+			damage = danoTotal * C.EscalaDano,
 			knockback = 6, lift = 2, checkCounter = false,
 		})
 		liberar(char, lista[char])
@@ -175,7 +184,7 @@ local function executar(plr, char, dir, rapido, lista)
 	local function ate(t) return esperar(t - (os.clock() - t0)) and vivo(alvo) ~= nil end
 	for _, g in S.golpes do
 		if not ate(g.t) then return end
-		CombatResolver.applyHit(char, alvo, { damage = g.dano * C.EscalaDano, kind = "Ender", nonlethal = true, ignoreForceField = true, ignoreBlock = true, checkCounter = false, applyKnockback = false, broadcast = false })
+		CombatResolver.applyHit(char, alvo, { damage = g.dano * C.EscalaDano, kind = "Ender", step = g.t, nonlethal = true, ignoreForceField = true, ignoreBlock = true, checkCounter = false, applyKnockback = false, broadcast = false })
 		local avanco = g.avanco
 		if workspace:Raycast(posV, dir * (avanco + 1.5), params) then avanco = 0 end
 		posV += dir * avanco
@@ -190,7 +199,7 @@ local function executar(plr, char, dir, rapido, lista)
 	if not vivo(alvo) then return end
 	-- se for nocaute, a morte só acontece depois do voo
 	local _, nocaute = CombatResolver.applyHit(char, alvo, {
-		damage = C.DanoFinal * C.EscalaDano, kind = "Ender", nonlethal = true,
+		damage = C.DanoFinal * C.EscalaDano, kind = "Ender", step = S.final, nonlethal = true,
 		ignoreForceField = true, ignoreBlock = true, checkCounter = false,
 		applyKnockback = false,
 	})
