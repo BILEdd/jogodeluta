@@ -1,4 +1,6 @@
 --!strict
+-- Par com VFX: VFX.pair deve ser "pulso-clash-5".
+-- Gravado junto com VFX.luau. Par pulso-clash-5.
 local Players = game:GetService("Players")
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,6 +23,11 @@ local SelectionScreen = require(Client.UI.SelectionScreen)
 local StyleController = {}
 local player = Players.LocalPlayer
 local request: RemoteEvent
+local VFX_PAIR = "pulso-clash-5"
+
+local function vfxPaired(): boolean
+	return (VFX :: any).pair == VFX_PAIR
+end
 
 local equipped = false
 local activeStyle: any = StyleConfig
@@ -31,6 +38,19 @@ local chargeConfirmed = false
 local blocking = false
 local auras: { [Model]: () -> () } = {}
 local serial: { [Model]: number } = {}
+local chargeStarted: { [Model]: number } = {}
+
+local function astral(character: Model): boolean
+	return character:GetAttribute("FightStyle") == "PulsoAstral"
+end
+
+local function chargePower(character: Model): number
+	local started = chargeStarted[character]
+	if not started then
+		return 0.45
+	end
+	return math.clamp((os.clock() - started) / StyleConfig.ChargeMax, 0.2, 1)
+end
 
 local function send(action: string, extra: any?)
 	request:FireServer(action, extra)
@@ -167,10 +187,21 @@ function events.Pulse(character, data, mine)
 	local name = "Pulse" .. combo
 	local limbName = if combo == 4 then "RightFoot" elseif combo == 2 then "RightHand" else "LeftHand"
 	AnimationController.play(character, name)
-	VFX.trail(character, AnimationData[name].length * 0.7, limbName)
-	after(character, AnimationData[name].markers.impact, function()
-		VFX.swing(character, combo)
-	end)
+	if astral(character) and vfxPaired() and type((VFX :: any).pulseTrail) == "function" then
+		VFX.pulseTrail(character, combo, AnimationData[name].length * 0.7)
+		after(character, AnimationData[name].markers.impact, function()
+			if type((VFX :: any).pulseSwing) == "function" then
+				VFX.pulseSwing(character, combo)
+			else
+				VFX.swing(character, combo)
+			end
+		end)
+	else
+		VFX.trail(character, AnimationData[name].length * 0.7, limbName)
+		after(character, AnimationData[name].markers.impact, function()
+			VFX.swing(character, combo)
+		end)
+	end
 	if mine then
 		HUD.flash("Pulse")
 		impulse(character, forward(character) * 14, 0.1)
@@ -179,6 +210,7 @@ end
 
 function events.ChargeStart(character, _, mine)
 	local id = bump(character)
+	chargeStarted[character] = os.clock()
 	AnimationController.play(character, "Charge", nil, true)
 	VFX.gather(function()
 		return handPosition(character)
@@ -193,6 +225,7 @@ end
 
 function events.ChargeCancel(character, _, mine)
 	bump(character)
+	chargeStarted[character] = nil
 	AnimationController.play(character, "Recovery")
 	if mine then
 		charging = false
@@ -203,7 +236,6 @@ end
 local function lunge(character: Model, name: string, mine: boolean)
 	bump(character)
 	AnimationController.play(character, name)
-	VFX.trail(character, 0.45, "RightHand")
 	if mine then
 		charging = false
 		HUD.charge(false)
@@ -214,11 +246,29 @@ local function lunge(character: Model, name: string, mine: boolean)
 end
 
 function events.Release(character, _, mine)
+	local power = chargePower(character)
+	chargeStarted[character] = nil
 	lunge(character, "Release", mine)
+	local marks = AnimationData.Release.markers
+	after(character, marks.impact, function()
+		if vfxPaired() and type((VFX :: any).releaseShot) == "function" then
+			VFX.releaseShot(character, power, math.max(0.12, marks.echo - marks.impact))
+		else
+			VFX.trail(character, 0.45, "RightHand")
+		end
+	end)
 end
 
 function events.BlackFlash(character, _, mine)
+	chargeStarted[character] = nil
 	lunge(character, "BlackFlash", mine)
+	after(character, AnimationData.BlackFlash.markers.impact, function()
+		if vfxPaired() and type((VFX :: any).releaseShot) == "function" then
+			VFX.releaseShot(character, 1, 0.26)
+		else
+			VFX.trail(character, 0.45, "RightHand")
+		end
+	end)
 end
 
 function events.Special(character, _, mine)
@@ -328,7 +378,16 @@ function events.Hit(victim, data)
 	end
 	local mineAttack = data.attacker == player.Character
 	local mineVictim = victim == player.Character
-	VFX.hit(root.Position + Vector3.new(0, 0.6, 0), data.kind, data.damage, data.blocked)
+	local direction: Vector3? = nil
+	local fromAstral = false
+	if data.attacker then
+		fromAstral = data.attacker:GetAttribute("FightStyle") == "PulsoAstral"
+		local attackerRoot = data.attacker:FindFirstChild("HumanoidRootPart")
+		if attackerRoot and attackerRoot:IsA("BasePart") then
+			direction = attackerRoot.CFrame.LookVector
+		end
+	end
+	VFX.hit(root.Position + Vector3.new(0, 0.6, 0), data.kind, data.damage, data.blocked, direction, fromAstral)
 	if not data.blocked then
 		local isDummy = CollectionService:HasTag(victim, "PulsoDummy")
 		if mineVictim then

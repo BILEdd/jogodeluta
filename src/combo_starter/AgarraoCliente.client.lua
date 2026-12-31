@@ -253,12 +253,7 @@ local function impactoSoco(autor, vit, i)
 	local dir = r.CFrame.LookVector
 	E.golpe(pos, dir, g.forca, participa(autor, vit))
 	E.som(g.forca == 1 and "SocoLeve" or g.forca == 2 and "SocoMedio" or "SocoPesado", raizDe(vit) or r)
-	-- estrela branca no ponto de contato e explosão atravessando as costas
-	for _, ang in { 0, math.pi / 2, math.pi / 4, -math.pi / 4 } do
-		E.rastro(pos, pos + (r.CFrame.RightVector * math.cos(ang) + Vector3.yAxis * math.sin(ang)) * g.forca * 0.9,
-			r.CFrame, { 0, 0 }, 3)
-	end
-	if g.forca >= 2 then E.ondaDeChoque(CFrame.lookAt(pos + dir * 1.6, pos + dir * 3), g.forca * 1.5, 0.22, C.CorExtra, 0.2) end
+	E.rastro(pos - dir * 1.1, pos + dir * 0.35, r.CFrame, { 0, 0 }, g.forca)
 	if participa(autor, vit) then
 		tremor = math.max(tremor, g.forca * 0.3)
 		fov = -g.forca * 1.5
@@ -326,7 +321,6 @@ evento.OnClientEvent:Connect(function(acao, x, y, z)
 		if a and a.fase == "voar" then a.quique = a.t end
 		local pe = raizDe(x).Position - Vector3.new(0, 2.6, 0)
 		E.quique(pe, Vector3.yAxis)
-		E.ondaDeChoque(CFrame.new(pe) * CFrame.Angles(math.pi / 2, 0, 0), 13, 0.45, C.CorNucleo, 0.6)
 		E.som("Queda", raizDe(x))
 		if x == eu.Character or (a and a.autor == eu.Character) then tremor = 1 end
 	elseif acao == "Parede" then

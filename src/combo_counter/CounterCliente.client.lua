@@ -198,23 +198,6 @@ local function agressor(a, char)
 	return p, 1 - suave((k - 0.8) / 0.2), k >= 1
 end
 
-local function imagem(char, cor)
-	for _, p in char:GetChildren() do
-		if p:IsA("BasePart") and p.Name ~= "HumanoidRootPart" then
-			local f = p:Clone()
-			if f then
-				f:ClearAllChildren()
-				f.Anchored, f.CanCollide, f.CanQuery, f.CanTouch = true, false, false, false
-				f.Material, f.Color, f.Transparency = Enum.Material.Neon, cor, 0.55
-				if f:IsA("MeshPart") then f.TextureID = "" end
-				f.Parent = E.Pasta
-				TweenService:Create(f, TweenInfo.new(0.22), { Transparency = 1 }):Play()
-				Debris:AddItem(f, 0.23)
-			end
-		end
-	end
-end
-
 local function disparar(def, atk, dir)
 	local cabeca = def:FindFirstChild("Head")
 	local ponto = cabeca and cabeca.Position - dir * 0.7
@@ -240,14 +223,9 @@ local function disparar(def, atk, dir)
 			local t = os.clock() - t0
 			if os.clock() - ultimo > 0.035 then
 				ultimo = os.clock()
-				if t < T.carga then imagem(def, C.CorExtra) end
 				local m = maoDe(def, "Right")
-				local am = maoDe(atk, "Right")
-				if t > 0.07 and t < 0.2 and am and ponto then
-					E.rastro(am.Position + dir * 1.4, am.Position - dir * 0.8, raizDe(atk).CFrame, { 0, 0.2 }, 3)
-				end
 				if t > T.carga and m then
-					E.rastro(m.Position - dir * 1.6 - Vector3.new(0, 0.8, 0), m.Position, raizDe(def).CFrame, { 0.8, -0.4 }, 4)
+					E.rastro(m.Position - dir * 1.1, m.Position + dir * 0.2, raizDe(def).CFrame, { 0.15, 0 }, 3)
 				end
 			end
 			task.wait()
@@ -263,8 +241,6 @@ local function impacto(def, atk)
 	local meu = participa(def, atk)
 	fimLento()
 	E.impacto(pos, dir, atk, meu)
-	E.golpe(pos, dir, 4, meu)
-	E.ondaDeChoque(CFrame.lookAt(pos + dir * 2.5, pos + dir * 4), 10, 0.4, C.CorNucleo, 0.6)
 	E.som("Impacto", raizDe(atk))
 	if meu then tremor, fov = 2, -20 end
 end
@@ -291,7 +267,7 @@ evento.OnClientEvent:Connect(function(acao, x, y, z)
 		animar(x, "postura")
 		E.som("Postura", raizDe(x))
 		local r = raizDe(x)
-		E.ondaDeChoque(CFrame.new(r.Position - Vector3.new(0, 2.7, 0)) * CFrame.Angles(math.pi / 2, 0, 0), 4, y, z and C.Cor or C.CorExtra, 0.2)
+		E.ondaDeChoque(CFrame.new(r.Position - Vector3.new(0, 2.7, 0)) * CFrame.Angles(math.pi / 2, 0, 0), 1.4, y, z and C.Cor or C.CorExtra, 0.08)
 		if x == eu.Character and z then texto.Text = "REVERSAL!" end
 	elseif acao == "Falhou" and x and anims[x] then
 		animar(x, "falhou")

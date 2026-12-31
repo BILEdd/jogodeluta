@@ -92,21 +92,6 @@ local function atacante(a, char, dt)
 		p.wy += math.noise(os.clock() * 30) * 4
 		return p, math.min(t / 0.1, 1), t > 2
 	elseif a.fase == "correr" then
-		a.img = (a.img or 0) - dt
-		if a.img <= 0 then
-			a.img = 0.05
-			for _, p in char:GetChildren() do
-				if p:IsA("BasePart") and p.Name ~= "HumanoidRootPart" then
-					local f = p:Clone()
-					f:ClearAllChildren()
-					f.Anchored, f.CanCollide, f.CanQuery, f.CanTouch = true, false, false, false
-					f.Material, f.Color, f.Transparency = Enum.Material.Neon, C.Cor, 0.65
-					if f:IsA("MeshPart") then f.TextureID = "" end
-					f.Parent = E.Pasta
-					game:GetService("Debris"):AddItem(f, 0.18)
-				end
-			end
-		end
 		return P.misturar(P.Ativar, P.Corrida, suave(t / 0.08)), 1, t > 2
 	elseif a.fase == "seq" then
 		local ant = P.Corrida
@@ -304,8 +289,6 @@ evento.OnClientEvent:Connect(function(acao, x, y, z)
 		if alvo then
 			E.rastro(punho(x, "D"), alvo.Position, x.HumanoidRootPart.CFrame, { 0.4, 0 }, 4)
 			E.impacto(alvo.Position, z, x, participa(x, y))
-			E.golpe(alvo.Position, z, 4, participa(x, y))
-			E.ondaDeChoque(CFrame.new(alvo.Position - Vector3.new(0, 2.8, 0)) * CFrame.Angles(math.pi / 2, 0, 0), 20, 0.6, C.Cor, 0.8)
 		end
 		if participa(x, y) then
 			tremor, fov = 2.2, -18

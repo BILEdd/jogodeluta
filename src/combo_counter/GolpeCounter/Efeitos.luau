@@ -68,19 +68,23 @@ local function moverAnel(segs, cf, raio, transp, esp)
 	end
 end
 
-function E.ondaDeChoque(cf, raioFinal, dur, cor, esp)
-	local segs = criarAnel(28, cor, esp)
-	local t0 = os.clock()
-	task.spawn(function()
-		while true do
-			local a = math.min((os.clock() - t0) / dur, 1)
-			local s = 1 - (1 - a)^4
-			moverAnel(segs, cf, 0.5 + raioFinal * s, a, esp * (1 - a) + 0.02)
-			if a >= 1 then break end
-			task.wait()
-		end
-		for _, p in segs do p:Destroy() end
-	end)
+function E.ondaDeChoque(cf, _raioFinal, _dur, _cor, _esp)
+	local pos = if typeof(cf) == "CFrame" then cf.Position else cf
+	local holder = parte(C.Cor, Vector3.one * 0.08, CFrame.new(pos), 1)
+	holder.Material = Enum.Material.SmoothPlastic
+	local dust = Instance.new("ParticleEmitter")
+	dust.Texture = textura("Dirt")
+	dust.Color = ColorSequence.new(Color3.fromRGB(168, 154, 132), Color3.fromRGB(112, 106, 98))
+	dust.Size = NumberSequence.new(0.24, 0.46)
+	dust.Transparency = NumberSequence.new(0.42, 1)
+	dust.Lifetime = NumberRange.new(0.14, 0.22)
+	dust.Speed = NumberRange.new(1.2, 2.8)
+	dust.SpreadAngle = Vector2.new(46, 10)
+	dust.EmissionDirection = Enum.NormalId.Top
+	dust.Rate = 0
+	dust.Parent = holder
+	dust:Emit(3)
+	Debris:AddItem(holder, 0.32)
 end
 
 local function raio(a, b, cor, esp, vida)
@@ -260,89 +264,231 @@ function E.investida(personagem, dir, dur)
 	end)
 end
 
-local function clarao(intensidade)
-	if not C.Flashes then return end
-	local cc = Instance.new("ColorCorrectionEffect")
-	cc.Brightness, cc.Contrast, cc.Saturation = 0.3 * intensidade, 0.45 * intensidade, -0.6 * intensidade
-	cc.TintColor = Color3.fromRGB(215, 230, 255)
-	cc.Parent = Lighting
-	animar(cc, 0.3, { Brightness = 0, Contrast = 0, Saturation = 0, TintColor = Color3.new(1, 1, 1) })
-	Debris:AddItem(cc, 0.32)
+local function textura(kind)
+	local ok, EffectsConfig = pcall(function()
+		return require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("EffectsConfig"))
+	end)
+	if ok and EffectsConfig and EffectsConfig.texture then
+		return EffectsConfig.texture(kind)
+	end
+	return "rbxasset://textures/particles/sparkles_main.dds"
+end
+
+local function claraoContato(holder, peso)
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "ContraContato"
+	gui.AlwaysOnTop = false
+	gui.LightInfluence = 0
+	gui.Size = UDim2.fromScale(1.08 * peso, 1.08 * peso)
+	gui.Parent = holder
+	local img = Instance.new("ImageLabel")
+	img.BackgroundTransparency = 1
+	img.Size = UDim2.fromScale(1, 1)
+	img.Image = textura("Flare")
+	img.ImageColor3 = C.CorNucleo
+	img.ImageTransparency = 0.03
+	img.Parent = gui
+	local arco = Instance.new("ImageLabel")
+	arco.BackgroundTransparency = 1
+	arco.AnchorPoint = Vector2.new(0.5, 0.5)
+	arco.Position = UDim2.fromScale(0.5, 0.5)
+	arco.Size = UDim2.fromScale(0.5, 0.5)
+	arco.Image = textura("Twirl")
+	arco.ImageColor3 = C.Cor
+	arco.ImageTransparency = 0.2
+	arco.Parent = gui
+	task.delay(0.045, function()
+		if img.Parent then animar(img, 0.07, { ImageTransparency = 1 }) end
+		if arco.Parent then animar(arco, 0.08, { ImageTransparency = 1 }) end
+	end)
+	Debris:AddItem(gui, 0.15)
+end
+
+local function apagarBeam(beam, vida)
+	local t0 = os.clock()
+	task.spawn(function()
+		while beam.Parent and os.clock() - t0 < vida do
+			local a = (os.clock() - t0) / vida
+			beam.Transparency = NumberSequence.new(0.08 + a * 0.92)
+			task.wait()
+		end
+		if beam.Parent then beam:Destroy() end
+	end)
+end
+
+local function choqueDeSoco(pos, dir)
+	local look = dir.Magnitude > 0.05 and dir.Unit or Vector3.new(0, 0, -1)
+	local cf = CFrame.lookAt(pos, pos + look)
+	local flash = parte(C.CorNucleo, Vector3.one * 0.14, cf, 1)
+	flash.Material = Enum.Material.SmoothPlastic
+	claraoContato(flash, 1.05)
+	local luz = Instance.new("PointLight")
+	luz.Color, luz.Brightness, luz.Range, luz.Parent = C.CorNucleo, 1.7, 6, flash
+	animar(luz, 0.08, { Brightness = 0 })
+	Debris:AddItem(flash, 0.15)
+
+	local marca = parte(C.Cor, Vector3.one * 0.06, cf, 1)
+	local crescente = Instance.new("ParticleEmitter")
+	crescente.Texture = textura("Slash")
+	crescente.Color = ColorSequence.new(C.CorNucleo, C.Cor)
+	crescente.Size = NumberSequence.new(1.5, 0.8)
+	crescente.Transparency = NumberSequence.new(0.05, 1)
+	crescente.Lifetime = NumberRange.new(0.11, 0.13)
+	crescente.Speed = NumberRange.new(0.4, 0.8)
+	crescente.SpreadAngle = Vector2.new(4, 6)
+	crescente.EmissionDirection = Enum.NormalId.Front
+	crescente.Orientation = Enum.ParticleOrientation.VelocityParallel
+	crescente.Rotation = NumberRange.new(0, 12)
+	crescente.LightEmission = 0.75
+	crescente.Rate = 0
+	crescente.Parent = marca
+	crescente:Emit(2)
+	Debris:AddItem(marca, 0.22)
+
+	local de = parte(C.Cor, Vector3.one * 0.06, cf, 1)
+	local ate = parte(C.Cor, Vector3.one * 0.06, cf * CFrame.new(0, 0, -1.9), 1)
+	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+	a0.Parent, a1.Parent = de, ate
+	local beam = Instance.new("Beam")
+	beam.Attachment0, beam.Attachment1 = a0, a1
+	beam.Texture = textura("Flare")
+	beam.TextureMode = Enum.TextureMode.Stretch
+	beam.Color = ColorSequence.new(C.CorNucleo, C.Cor)
+	beam.Transparency = NumberSequence.new(0.06)
+	beam.Width0, beam.Width1 = 0.38, 0.08
+	beam.FaceCamera = true
+	beam.LightEmission = 0.8
+	beam.Parent = de
+	apagarBeam(beam, 0.11)
+	Debris:AddItem(de, 0.16)
+	Debris:AddItem(ate, 0.16)
+
+	local holder = parte(C.Cor, Vector3.one * 0.08, cf, 1)
+	local em = Instance.new("ParticleEmitter")
+	em.Texture = textura("Spark")
+	em.Color = ColorSequence.new(C.CorNucleo, C.Cor)
+	em.Size = NumberSequence.new(0.18, 0.03)
+	em.Transparency = NumberSequence.new(0.05, 1)
+	em.Lifetime = NumberRange.new(0.08, 0.14)
+	em.Speed = NumberRange.new(9, 15)
+	em.SpreadAngle = Vector2.new(12, 16)
+	em.EmissionDirection = Enum.NormalId.Front
+	em.Orientation = Enum.ParticleOrientation.VelocityParallel
+	em.LightEmission = 0.8
+	em.Rate = 0
+	em.Parent = holder
+	em:Emit(5)
+	local corte = Instance.new("ParticleEmitter")
+	corte.Texture = textura("Slash")
+	corte.Color = ColorSequence.new(C.CorNucleo, C.CorExtra)
+	corte.Size = NumberSequence.new(0.3, 0.06)
+	corte.Transparency = NumberSequence.new(0.1, 1)
+	corte.Lifetime = NumberRange.new(0.08, 0.12)
+	corte.Speed = NumberRange.new(7, 12)
+	corte.SpreadAngle = Vector2.new(10, 14)
+	corte.EmissionDirection = Enum.NormalId.Front
+	corte.Orientation = Enum.ParticleOrientation.VelocityParallel
+	corte.LightEmission = 0.7
+	corte.Rate = 0
+	corte.Parent = holder
+	corte:Emit(2)
+	Debris:AddItem(holder, 0.26)
+
+	local chao = parte(C.Cor, Vector3.one * 0.06, CFrame.new(pos.X, pos.Y - 2.15, pos.Z), 1)
+	local dust = Instance.new("ParticleEmitter")
+	dust.Texture = textura("Dirt")
+	dust.Color = ColorSequence.new(Color3.fromRGB(168, 154, 132), Color3.fromRGB(112, 106, 98))
+	dust.Size = NumberSequence.new(0.26, 0.48)
+	dust.Transparency = NumberSequence.new(0.42, 1)
+	dust.Lifetime = NumberRange.new(0.16, 0.24)
+	dust.Speed = NumberRange.new(1.4, 3.2)
+	dust.SpreadAngle = Vector2.new(48, 10)
+	dust.EmissionDirection = Enum.NormalId.Top
+	dust.Rate = 0
+	dust.Parent = chao
+	dust:Emit(4)
+	Debris:AddItem(chao, 0.36)
 end
 
 function E.impacto(pos, dir, personagem, participante)
 	local cf = CFrame.lookAt(pos, pos + dir)
-	if participante then clarao(1) end
-	sumir(parte(C.CorNucleo, Vector3.one * 2, cf, 0, "bola"), 0.22, { Size = Vector3.one * 11 })
-	sumir(parte(C.Cor, Vector3.one * 3, cf, 0.35, "bola"), 0.38, { Size = Vector3.one * 17 })
-	-- brilho horizontal tipo lente
-	sumir(parte(C.Cor, Vector3.new(2, 0.5, 0.5), CFrame.new(pos) * (workspace.CurrentCamera.CFrame.Rotation), 0.1),
-		0.3, { Size = Vector3.new(34, 0.05, 0.05) })
-	for i = 1, 3 do
-		E.ondaDeChoque(cf * CFrame.new(0, 0, -(i - 1) * 2.5), 14 - i * 3, 0.25 + i * 0.09, i == 2 and C.CorExtra or C.CorNucleo, 0.6 - i * 0.12)
-	end
-	for _ = 1, 30 do
-		local d = (dir * 1.6 + rng:NextUnitVector()).Unit
-		local comp = rng:NextNumber(3, 9)
-		local s = parte(rng:NextNumber() < 0.3 and C.CorExtra or C.CorNucleo,
-			Vector3.new(0.35, 0.35, comp), CFrame.lookAt(pos + d * 2, pos + d * 3))
-		local fim = pos + d * rng:NextNumber(9, 18)
-		sumir(s, rng:NextNumber(0.18, 0.34), { CFrame = CFrame.lookAt(fim, fim + d), Size = Vector3.new(0.02, 0.02, comp * 0.4) })
-	end
-	for _ = 1, 10 do raio(pos, pos + rng:NextUnitVector() * 8, C.Cor, 0.22, 0.2) end
-	pedras(pos, 26, 9, personagem)
+	choqueDeSoco(pos, dir)
 	local ancora = parte(C.Cor, Vector3.one, cf, 1)
 	E.som("Impacto", ancora)
 	Debris:AddItem(ancora, 4)
 end
 
 function E.quique(pos, normal)
-	local cf = CFrame.lookAt(pos, pos + normal)
-	E.ondaDeChoque(cf, 10, 0.4, C.CorNucleo, 0.5)
-	E.ondaDeChoque(cf, 6, 0.3, C.CorExtra, 0.3)
-	for _ = 1, 12 do raio(pos, pos + (normal + rng:NextUnitVector()).Unit * 7, C.Cor, 0.18, 0.2) end
+	local look = (normal and normal.Magnitude > 0.05) and normal.Unit or Vector3.yAxis
+	local cf = CFrame.lookAt(pos, pos + look)
+	local holder = parte(C.CorNucleo, Vector3.one * 0.1, cf, 1)
+	claraoContato(holder, 0.82)
+	local marca = parte(C.Cor, Vector3.one * 0.06, cf, 1)
+	local crescente = Instance.new("ParticleEmitter")
+	crescente.Texture = textura("Slash")
+	crescente.Color = ColorSequence.new(C.CorNucleo, C.Cor)
+	crescente.Size = NumberSequence.new(1.05, 0.5)
+	crescente.Transparency = NumberSequence.new(0.08, 1)
+	crescente.Lifetime = NumberRange.new(0.1, 0.12)
+	crescente.Speed = NumberRange.new(0.3, 0.6)
+	crescente.EmissionDirection = Enum.NormalId.Front
+	crescente.Orientation = Enum.ParticleOrientation.VelocityParallel
+	crescente.LightEmission = 0.7
+	crescente.Rate = 0
+	crescente.Parent = marca
+	crescente:Emit(1)
+	Debris:AddItem(holder, 0.16)
+	Debris:AddItem(marca, 0.2)
 end
 
 -- ===== Extras do Ender =====
 -- rastro curvo do punho: garante que o golpe "chega" visualmente no ponto atingido
 function E.rastro(de, ate, cfBase, lado, forca)
-	local ctrl = de:Lerp(ate, 0.5) + cfBase.RightVector * lado[1] + Vector3.yAxis * lado[2]
+	local ctrl = de:Lerp(ate, 0.5) + cfBase.RightVector * lado[1] * 0.45 + Vector3.yAxis * lado[2] * 0.45
 	local ant = de
-	for i = 1, 10 do
-		local a = i / 10
+	for i = 1, 6 do
+		local a = i / 6
 		local p = de:Lerp(ctrl, a):Lerp(ctrl:Lerp(ate, a), a)
 		if (p - ant).Magnitude > 0.05 then
-			local esp = (0.12 + 0.13 * forca) * (0.3 + a)
-			local s = parte(forca >= 3 and C.CorNucleo or C.CorExtra, Vector3.new(esp, esp * 0.35, (p - ant).Magnitude),
-				CFrame.lookAt((p + ant) / 2, p), 0.15)
-			sumir(s, 0.1 + 0.09 * a, { Size = Vector3.new(0.02, 0.02, s.Size.Z) })
+			local holder = parte(C.CorNucleo, Vector3.one * 0.05, CFrame.lookAt((p + ant) / 2, p), 1)
+			holder.Material = Enum.Material.SmoothPlastic
+			local risco = Instance.new("ParticleEmitter")
+			risco.Texture = textura("Slash")
+			risco.Color = ColorSequence.new(C.CorNucleo, C.Cor)
+			risco.Size = NumberSequence.new(0.22 + a * 0.12, 0.04)
+			risco.Transparency = NumberSequence.new(0.12, 1)
+			risco.Lifetime = NumberRange.new(0.08, 0.12)
+			risco.Speed = NumberRange.new(0.2, 0.5)
+			risco.EmissionDirection = Enum.NormalId.Front
+			risco.Orientation = Enum.ParticleOrientation.VelocityParallel
+			risco.LightEmission = 0.65
+			risco.Rate = 0
+			risco.Parent = holder
+			risco:Emit(1)
+			Debris:AddItem(holder, 0.2)
 		end
 		ant = p
 	end
-	sumir(parte(C.Cor, Vector3.one * (0.5 + forca * 0.35), CFrame.new(ate), 0.2, "bola"), 0.14, { Size = Vector3.one * 0.1 })
+	local fim = parte(C.Cor, Vector3.one * 0.06, CFrame.lookAt(ate, ate + (ate - de)), 1)
+	fim.Material = Enum.Material.SmoothPlastic
+	local clarao = Instance.new("ParticleEmitter")
+	clarao.Texture = textura("Flare")
+	clarao.Color = ColorSequence.new(C.CorNucleo, C.Cor)
+	clarao.Size = NumberSequence.new(0.45, 0.08)
+	clarao.Transparency = NumberSequence.new(0.1, 1)
+	clarao.Lifetime = NumberRange.new(0.08, 0.12)
+	clarao.Speed = NumberRange.new(0, 0.2)
+	clarao.LightEmission = 0.8
+	clarao.Rate = 0
+	clarao.Parent = fim
+	clarao:Emit(1)
+	Debris:AddItem(fim, 0.18)
 end
 
 function E.golpe(pos, dir, forca, participante)
-	local cf = CFrame.lookAt(pos, pos + dir)
-	sumir(parte(C.CorNucleo, Vector3.one * 0.6, cf, 0, "bola"), 0.12, { Size = Vector3.one * (1 + forca * 0.9) })
-	E.ondaDeChoque(cf, 1.2 + forca * 1.3, 0.18 + forca * 0.03, C.CorNucleo, 0.08 + forca * 0.07)
-	for _ = 1, 4 + forca * 4 do
-		local d = (dir * 0.7 + rng:NextUnitVector()).Unit
-		local s = parte(rng:NextNumber() < 0.4 and C.CorExtra or C.Cor, Vector3.new(0.14, 0.14, 0.8 + forca * 0.5),
-			CFrame.lookAt(pos + d, pos + d * 2))
-		local fim = pos + d * (2 + forca * 1.7)
-		sumir(s, 0.16 + rng:NextNumber(0, 0.1), { CFrame = CFrame.lookAt(fim, fim + d), Size = Vector3.new(0.02, 0.02, 0.3) })
-	end
-	if forca >= 3 then
-		for _ = 1, 4 do raio(pos, pos + rng:NextUnitVector() * 4, C.CorExtra, 0.14, 0.14) end
-		pedras(pos, 7, 4, nil)
-		if participante and C.Flashes then
-			local cc = Instance.new("ColorCorrectionEffect")
-			cc.Brightness, cc.Contrast, cc.Parent = 0.1, 0.25, Lighting
-			animar(cc, 0.14, { Brightness = 0, Contrast = 0 })
-			Debris:AddItem(cc, 0.15)
-		end
-	end
+	choqueDeSoco(pos, dir)
+	local _ = forca
+	local _p = participante
 end
 
 -- ativação: escurece a tela, pincéladas de energia subindo e anéis
