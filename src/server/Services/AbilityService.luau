@@ -259,7 +259,7 @@ local function updateSpeeds()
 		local saved = character:GetAttribute("BaseSpeed")
 		local base: number = if type(saved) == "number" then saved else humanoid.WalkSpeed
 		character:SetAttribute("BaseSpeed", base)
-		local factor = if isStunned then 0.15
+		local factor = if isStunned then 0
 			elseif character:GetAttribute("Blocking") or s.chargeStart then 0.35
 			elseif now() < s.busyUntil then 0.55
 			else 1
