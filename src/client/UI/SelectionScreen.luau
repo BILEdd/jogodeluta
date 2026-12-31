@@ -36,14 +36,13 @@ function SelectionScreen.init(onEquip: () -> ())
 	opener = Theme.screen("PulsoAbrir", playerGui, 3)
 	opener.Enabled = false
 
-	-- Indicador clicável no canto superior esquerdo, inspirado na referência.
 	local open = Theme.make("TextButton", {
 		Name = "StyleOpener",
 		Position = UDim2.fromOffset(28, 88),
 		Size = UDim2.fromOffset(260, 30),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		Text = "◆  Estilo: Padrão",
+		Text = "◆  Estilo: Pulso Astral",
 		TextColor3 = Theme.Texto,
 		TextSize = 17,
 		Font = Theme.Forte,
@@ -73,7 +72,7 @@ function SelectionScreen.init(onEquip: () -> ())
 		Size = UDim2.fromOffset(310, 100), TextXAlignment = left }, card)
 	Theme.label(StyleConfig.Description, 15, Theme.Suave, Theme.Corpo, { Position = UDim2.fromOffset(348, 168),
 		Size = UDim2.fromOffset(300, 60), TextWrapped = true, TextXAlignment = left, TextYAlignment = Enum.TextYAlignment.Top }, card)
-	Theme.label("Clique: combo  •  Q: investida  •  F: defesa", 12, Theme.Destaque, Theme.Forte, {
+	Theme.label("R: Rajada  •  V: Extensor  •  H: Starter  •  G: Ender", 12, Theme.Destaque, Theme.Forte, {
 		Position = UDim2.fromOffset(348, 240), Size = UDim2.fromOffset(310, 18), TextXAlignment = left }, card)
 
 	local equip = Theme.button("EQUIPAR", { Position = UDim2.fromOffset(348, 276), Size = UDim2.fromOffset(300, 52),

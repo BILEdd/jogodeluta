@@ -1,0 +1,25 @@
+COUNTER / REVERSAL + golpes atualizados
+
+INSTALAR
+1. Apague de ServerScriptService as versões antigas (ComboExtender, ComboStarter, ComboEnder).
+2. Insert from File em ServerScriptService: os 4 arquivos .rbxmx deste ZIP.
+   Os três golpes antigos mudaram para poderem ser contra-atacados.
+3. Play.
+
+CONTROLES: R counter | H agarrão | F extender | G ender
+
+COMO USAR O COUNTER
+- Aperte R quando o ataque estiver chegando. A postura dura 0,45 s.
+- Errar deixa você exposto e inicia recarga de 4 s.
+- Reversal: aperte R enquanto apanha (atordoado). Janela de 0,3 s, recarga de 10 s.
+- Testar sozinho (só no Studio): coloque um boneco do Rig Builder a até 9 studs e aperte R.
+  Desligue em ComboCounter > GolpeCounter > Config > ModoTreino.
+
+SEUS OUTROS GOLPES (M1 etc.), no servidor, antes do dano:
+  local f = game:GetService("ServerStorage"):FindFirstChild("TentarContraAtaque")
+  if f and f:Invoke(atacante, alvo) then return end
+
+SONS
+Envie os .ogg pelo Asset Manager e cole os IDs no Config de cada golpe.
+  Counter: postura > Postura, esquiva > Esquiva, counter > Impacto, queda > Queda
+  Sem IDs, tocam sons nativos do Roblox.

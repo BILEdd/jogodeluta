@@ -6,16 +6,34 @@
       "Shared": {
         "$path": "src/shared"
       },
+      "GolpeAgarrao": {
+        "$path": "src/combo_starter/GolpeAgarrao"
+      },
+      "GolpeEnder": {
+        "$path": "src/combo_ender/GolpeEnder"
+      },
       "GolpeExtensor": {
-        "$path": "src/extensor/GolpeExtensor"
+        "$path": "src/combo_extender/GolpeExtensor"
+      },
+      "GolpeCounter": {
+        "$path": "src/combo_counter/GolpeCounter"
       }
     },
     "ServerScriptService": {
       "Server": {
         "$path": "src/server"
       },
-      "ExtensorServidor": {
-        "$path": "src/extensor/ExtensorServidor.server.lua"
+      "ComboStarter": {
+        "$path": "src/combo_starter/ComboStarter.server.lua"
+      },
+      "ComboEnder": {
+        "$path": "src/combo_ender/ComboEnder.server.lua"
+      },
+      "ComboExtender": {
+        "$path": "src/combo_extender/ComboExtender.server.lua"
+      },
+      "ComboCounter": {
+        "$path": "src/combo_counter/ComboCounter.server.lua"
       }
     },
     "StarterPlayer": {
@@ -23,8 +41,17 @@
         "Client": {
           "$path": "src/client"
         },
-        "ExtensorCliente": {
-          "$path": "src/extensor/ExtensorCliente.client.lua"
+        "ComboStarterCliente": {
+          "$path": "src/combo_starter/AgarraoCliente.client.lua"
+        },
+        "ComboEnderCliente": {
+          "$path": "src/combo_ender/EnderCliente.client.lua"
+        },
+        "ComboExtenderCliente": {
+          "$path": "src/combo_extender/ExtensorCliente.client.lua"
+        },
+        "ComboCounterCliente": {
+          "$path": "src/combo_counter/CounterCliente.client.lua"
         }
       }
     }

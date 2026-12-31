@@ -1,0 +1,7 @@
+PACOTE ATUALIZADO — QUATRO ATAQUES NOVOS
+
+Hotbar: Combo Starter (H), Combo Ender (G), Combo Extender (F), Combo Counter (R).
+Removidos da hotbar: Rajada/Special e Extensor legado.
+Controles de apoio: M1, Q e Shift.
+
+Extraia na raiz, reinicie rojo serve e reconecte o plugin no Studio.

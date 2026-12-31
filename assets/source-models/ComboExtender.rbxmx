@@ -1,0 +1,1057 @@
+<roblox version="4"><Item class="Script" referent="R6"><Properties><string name="Name">ComboExtender</string><ProtectedString name="Source"><![CDATA[-- COMBO EXTENDER (arquivo único)
+-- Insira este modelo em ServerScriptService e aperte Play. Não precisa mover mais nada.
+-- F / Y / botão SOCO. Ajustes em GolpeExtensor > Config (dentro deste script).
+-- Ligar ao combo (no servidor, quando outro golpe acertar):
+--   atacante:SetAttribute("UltimoAcertoEm", workspace:GetServerTimeNow())
+-- ServerScriptService > ExtensorServidor (Script)
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local mod = script:WaitForChild("GolpeExtensor")
+local C = require(mod.Config)
+
+local evento = Instance.new("RemoteEvent")
+evento.Name = "Evento"
+evento.Parent = mod
+mod.Parent = ReplicatedStorage -- instala o resto sozinho ao iniciar o jogo
+
+local sessoes = {}   -- [player] = sessão ativa
+local recargas = {}  -- [player] = instante liberado
+local agora = function() return workspace:GetServerTimeNow() end
+
+local function partes(char)
+	local h = char and char:FindFirstChildOfClass("Humanoid")
+	local r = char and char:FindFirstChild("HumanoidRootPart")
+	if h and r and h.Health > 0 then return h, r end
+	return nil
+end
+
+local function cancelar(plr)
+	local s = sessoes[plr]
+	if not s then return end
+	sessoes[plr] = nil
+	for _, c in s.conexoes do c:Disconnect() end
+	s.char:SetAttribute("ExtensorAtivo", nil)
+	evento:FireAllClients("Cancelar", s.char)
+end
+
+local function terminar(plr, s)
+	if sessoes[plr] ~= s then return end
+	sessoes[plr] = nil
+	for _, c in s.conexoes do c:Disconnect() end
+	s.char:SetAttribute("ExtensorAtivo", nil)
+end
+
+-- ===== Reação do alvo: o que faz o golpe ser um EXTENDER =====
+local function lancar(alvo, atacante, dir, jaSuspenso)
+	local hum, raiz = partes(alvo)
+	if not hum then return end
+	if sessoes[Players:GetPlayerFromCharacter(alvo)] then
+		cancelar(Players:GetPlayerFromCharacter(alvo))
+	end
+
+	local seq = (alvo:GetAttribute("ExtensorSeq") or 0) + 1
+	alvo:SetAttribute("ExtensorSeq", seq)
+	local duracao = jaSuspenso and 0.35 or (C.HitStop + C.TempoSubida + C.TempoSuspenso)
+	alvo:SetAttribute("Atordoado", true)
+	alvo:SetAttribute("ExtSuspenso", true)
+	alvo:SetAttribute("AtordoadoAte", agora() + duracao)
+
+	local ehNPC = Players:GetPlayerFromCharacter(alvo) == nil
+	if ehNPC then
+		if alvo:GetAttribute("VelOriginal") == nil then
+			alvo:SetAttribute("VelOriginal", hum.WalkSpeed)
+		end
+		hum.WalkSpeed = 0
+		if raiz:CanSetNetworkOwnership() then raiz:SetNetworkOwner(nil) end
+	end
+
+	for _, n in { "ExtVel", "ExtAtt" } do
+		local antigo = raiz:FindFirstChild(n)
+		if antigo then antigo:Destroy() end
+	end
+	local att = Instance.new("Attachment")
+	att.Name, att.Parent = "ExtAtt", raiz
+	local lv = Instance.new("LinearVelocity")
+	lv.Name = "ExtVel"
+	lv.Attachment0 = att
+	lv.RelativeTo = Enum.ActuatorRelativeTo.World
+	lv.MaxForce = raiz.AssemblyMass * 2000
+	lv.VectorVelocity = Vector3.zero -- hit-stop
+	lv.Parent = raiz
+
+	local function vivo() return alvo:GetAttribute("ExtensorSeq") == seq and lv.Parent ~= nil end
+
+	task.spawn(function()
+		task.wait(C.HitStop)
+		if not vivo() then return end
+		local vel = dir * (jaSuspenso and 6 or C.LancarFrente) + Vector3.yAxis * (jaSuspenso and 6 or C.LancarCima)
+		local t0, quicou = os.clock(), false
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = { alvo, atacante, workspace:FindFirstChild("VFX_Extensor") }
+		while vivo() and os.clock() - t0 < duracao - C.HitStop do
+			local t = os.clock() - t0
+			if not quicou and vel.Magnitude > 4 then
+				local h = Vector3.new(vel.X, 0, vel.Z)
+				local hit = h.Magnitude > 1 and workspace:Raycast(raiz.Position, h.Unit * 4, params)
+				if hit and hit.Instance.CanCollide and math.abs(hit.Normal.Y) < 0.5 then
+					quicou = true -- quique na parede: devolve o alvo para o atacante
+					vel = hit.Normal * C.QuiqueParede + Vector3.yAxis * 18
+					evento:FireAllClients("Quique", hit.Position, hit.Normal)
+				end
+			end
+			if t < C.TempoSubida then
+				lv.VectorVelocity = vel
+			else
+				lv.VectorVelocity = Vector3.new(vel.X * 0.08, -2.5, vel.Z * 0.08) -- flutua: janela de combo
+			end
+			RunService.Heartbeat:Wait()
+		end
+		if alvo:GetAttribute("ExtensorSeq") ~= seq then return end
+		lv:Destroy()
+		att:Destroy()
+		alvo:SetAttribute("Atordoado", nil)
+		alvo:SetAttribute("ExtSuspenso", nil)
+		if ehNPC then
+			hum.WalkSpeed = alvo:GetAttribute("VelOriginal") or 16
+			alvo:SetAttribute("VelOriginal", nil)
+		end
+	end)
+	return duracao
+end
+
+local function inimigo(plr, alvo)
+	local outro = Players:GetPlayerFromCharacter(alvo)
+	if not outro or C.AcertaAliados then return true end
+	return plr.Team == nil or plr.Team ~= outro.Team
+end
+
+-- integração com o Counter (não faz nada se ele não estiver instalado)
+local function contraAtacado(atacante, alvo)
+	local f = game:GetService("ServerStorage"):FindFirstChild("TentarContraAtaque")
+	return f ~= nil and f:Invoke(atacante, alvo) == true
+end
+
+local function golpear(plr, s, dir)
+	s.soltou = true
+	local hum, raiz = partes(s.char)
+	if not hum then return cancelar(plr) end
+	evento:FireAllClients("Soltar", s.char, dir)
+
+	local origem, anterior = raiz.Position, raiz.Position
+	local t0 = os.clock()
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { s.char }
+
+	while sessoes[plr] == s and os.clock() - t0 < C.TempoInvestida + C.ToleranciaRede do
+		local atual = raiz.Position
+		local comp = math.min((atual - anterior).Magnitude, C.DistanciaInvestida) + C.Alcance
+		local centro = (anterior + atual) / 2 + dir * C.Alcance / 2
+		local caixa = workspace:GetPartBoundsInBox(CFrame.lookAt(centro, centro + dir),
+			Vector3.new(C.Largura, C.Altura, comp), params)
+		anterior = atual
+
+		local alvos, vistos = {}, {}
+		for _, p in caixa do
+			local modelo = p:FindFirstAncestorOfClass("Model")
+			while modelo and not modelo:FindFirstChildOfClass("Humanoid") do
+				modelo = modelo:FindFirstAncestorOfClass("Model")
+			end
+			if modelo and not vistos[modelo] and #alvos < C.MaxAlvos then
+				vistos[modelo] = true
+				local h, r = partes(modelo)
+				if h and inimigo(plr, modelo) and not modelo:FindFirstChildOfClass("ForceField") then
+					local frente = (r.Position - origem):Dot(dir)
+					if frente > -2 and frente < C.DistanciaInvestida + C.Alcance + 3 then
+						-- sem acertar através de parede
+						local rp = RaycastParams.new()
+						rp.FilterType = Enum.RaycastFilterType.Exclude
+						rp.FilterDescendantsInstances = { s.char, modelo, workspace:FindFirstChild("VFX_Extensor") }
+						local bloqueio = workspace:Raycast(origem, r.Position - origem, rp)
+						if not (bloqueio and bloqueio.Instance.CanCollide) then
+							table.insert(alvos, modelo)
+						end
+					end
+				end
+			end
+		end
+
+		if #alvos > 0 then
+			for _, alvo in alvos do
+				if contraAtacado(s.char, alvo) then return cancelar(plr) end
+			end
+			local lista = {}
+			for _, alvo in alvos do
+				local h, r = partes(alvo)
+				local repetido = alvo:GetAttribute("ExtSuspenso") == true
+				h:TakeDamage(repetido and C.DanoRepetido or C.Dano)
+				local dur = lancar(alvo, s.char, dir, repetido)
+				table.insert(lista, { alvo = alvo, pos = r.Position, dur = dur or 0 })
+			end
+			s.char:SetAttribute("UltimoAcertoEm", agora())
+			evento:FireAllClients("Impacto", s.char, dir, lista)
+			task.delay(C.HitStop + C.CancelarApos, terminar, plr, s)
+			return
+		end
+		RunService.Heartbeat:Wait()
+	end
+	if sessoes[plr] == s then
+		evento:FireAllClients("Errou", s.char)
+		task.delay(C.RecuperarErro, terminar, plr, s)
+	end
+end
+
+local function iniciar(plr)
+	local char = plr.Character
+	local hum, raiz = partes(char)
+	if not hum or sessoes[plr] or char:GetAttribute("Atordoado") or (recargas[plr] or 0) > agora() then
+		return evento:FireClient(plr, "Recusado")
+	end
+	local ultimo = char:GetAttribute("UltimoAcertoEm")
+	local rapido = C.ForcarModoCombo or (ultimo ~= nil and agora() - ultimo <= C.JanelaCombo)
+	local s = { char = char, inicio = agora(), rapido = rapido, soltou = false, conexoes = {} }
+	sessoes[plr] = s
+	recargas[plr] = agora() + C.Recarga
+	char:SetAttribute("ExtensorAtivo", true)
+
+	local vida = hum.Health
+	table.insert(s.conexoes, hum.HealthChanged:Connect(function(v)
+		if v <= 0 or (C.InterrompeComDano and v < vida and not s.soltou) then cancelar(plr) end
+		vida = v
+	end))
+	table.insert(s.conexoes, char.AncestryChanged:Connect(function()
+		if not char:IsDescendantOf(workspace) then cancelar(plr) end
+	end))
+
+	for _, outro in Players:GetPlayers() do
+		if outro ~= plr then evento:FireClient(outro, "Inicio", char, rapido) end
+	end
+
+	local total = (rapido and C.PreparoCombo + C.CargaCombo or C.Preparo + C.Carga)
+	task.delay(total + C.SegurarMaximo + C.ToleranciaRede, function()
+		if sessoes[plr] == s and not s.soltou then
+			local v = raiz.CFrame.LookVector * Vector3.new(1, 0, 1)
+			golpear(plr, s, v.Magnitude > 0.1 and v.Unit or Vector3.zAxis)
+		end
+	end)
+end
+
+evento.OnServerEvent:Connect(function(plr, acao, dir)
+	if acao == "Iniciar" then
+		iniciar(plr)
+	elseif acao == "Soltar" then
+		local s = sessoes[plr]
+		if not s or s.soltou or typeof(dir) ~= "Vector3" then return end
+		dir *= Vector3.new(1, 0, 1)
+		if not (dir.Magnitude > 0.1 and dir.Magnitude < 1e4) then return end
+		-- nunca antes de atingir o potencial máximo
+		local total = (s.rapido and C.PreparoCombo + C.CargaCombo or C.Preparo + C.Carga) + C.MinimoNoMaximo
+		if agora() - s.inicio < total - C.ToleranciaRede then return end
+		golpear(plr, s, dir.Unit)
+	end
+end)
+
+Players.PlayerRemoving:Connect(function(plr)
+	cancelar(plr)
+	recargas[plr] = nil
+end)
+]]></ProtectedString></Properties><Item class="Folder" referent="R5"><Properties><string name="Name">GolpeExtensor</string></Properties><Item class="ModuleScript" referent="R1"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[-- ReplicatedStorage > GolpeExtensor > Config (ModuleScript)
+return {
+	Teclas = { Enum.KeyCode.F, Enum.KeyCode.ButtonY },
+
+	-- Tempos (segundos). "Combo" = usado logo depois de acertar outro golpe.
+	Preparo = 0.22,
+	Carga = 0.95,
+	PreparoCombo = 0.08,
+	CargaCombo = 0.34,
+	JanelaCombo = 0.9,        -- tempo após um acerto em que a carga é rápida
+	SegurarMaximo = 0.6,      -- quanto pode segurar no máximo antes de soltar sozinho
+	MinimoNoMaximo = 0.08,    -- o clímax sempre é visível antes do soco
+	ForcarModoCombo = false,  -- true para testar a versão rápida
+
+	-- Investida e acerto
+	DistanciaInvestida = 22,
+	TempoInvestida = 0.18,
+	ToleranciaRede = 0.22,
+	Largura = 6,
+	Altura = 7,
+	Alcance = 4.5,
+	MaxAlvos = 3,
+
+	Dano = 18,
+	DanoRepetido = 8,         -- alvo que já está suspenso pelo Extender
+	Recarga = 6,
+	InterrompeComDano = true,
+	AcertaAliados = false,
+
+	-- Extender (o que mantém o combo vivo)
+	HitStop = 0.11,
+	LancarFrente = 14,
+	LancarCima = 30,
+	TempoSubida = 0.2,
+	TempoSuspenso = 0.85,
+	QuiqueParede = 34,
+	CancelarApos = 0.1,       -- depois do hit-stop, você já pode agir
+	RecuperarAcerto = 0.22,
+	RecuperarErro = 0.6,      -- errar é punível
+
+	VelocidadeCarregando = 4,
+
+	-- Visual
+	Cor = Color3.fromRGB(70, 150, 255),
+	CorNucleo = Color3.fromRGB(225, 245, 255),
+	CorExtra = Color3.fromRGB(170, 90, 255),
+	TremorCamera = 1,         -- 0 desliga
+	Flashes = true,           -- false para reduzir clarões (fotossensibilidade)
+
+	-- Coloque aqui "rbxassetid://..." de áudios que você tem permissão de usar
+	Sons = { Carga = "", Maximo = "", Soco = "", Impacto = "" },
+}
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="R2"><Properties><string name="Name">Poses</string><ProtectedString name="Source"><![CDATA[-- ReplicatedStorage > GolpeExtensor > Poses (ModuleScript)
+-- Animação 100% procedural: não precisa publicar nenhum asset de animação.
+-- Funciona em R15 (Motor6D ou AnimationConstraint) e R6.
+local V = Vector3.new
+
+local P = {}
+
+-- pos: deslocamento do quadril | ry/rx: giro/inclinação do quadril
+-- wy/wx: cintura | hx: cabeça | bd/ed: direção do braço direito/esquerdo
+-- be/ee: cotovelos | qd/qe: quadris | jd/je: joelhos (graus)
+local function pose(t)
+	local base = { pos = V(0,0,0), ry = 0, rx = 0, wy = 0, wx = 0, hx = 0,
+		bd = V(0.12,-1,0), be = 8, ed = V(-0.12,-1,0), ee = 8,
+		qd = 0, jd = 0, qe = 0, je = 0 }
+	for k, v in t do base[k] = v end
+	return base
+end
+
+P.Neutro = pose({})
+P.Preparo = pose({ pos = V(0,-0.35,0), ry = -15, wy = -18, rx = -5,
+	bd = V(0.5,-0.5,0.7), be = 35, ed = V(-0.3,-0.6,-0.7), ee = 50,
+	qe = 22, je = -28, qd = -18, jd = -15 })
+-- Braço direito totalmente estendido para trás
+P.Carga = pose({ pos = V(0,-0.7,0.15), ry = -28, wy = -30, rx = -10, wx = -5,
+	bd = V(0.1,0,1), be = 0, ed = V(-0.2,-0.12,-1), ee = 35,
+	qe = 45, je = -55, qd = -35, jd = -18 })
+P.Maximo = pose({ pos = V(0,-0.98,0.35), ry = -36, wy = -40, rx = -16, wx = -8,
+	bd = V(0.18,0.14,1), be = 0, ed = V(-0.15,0,-1), ee = 20,
+	qe = 58, je = -72, qd = -44, jd = -24 })
+-- Meio do arco: o braço passa pela lateral, nunca atravessa o corpo
+P.Arranque = pose({ pos = V(0,-0.75,-0.2), ry = -5, wy = -5, rx = -28,
+	bd = V(1,-0.3,0), be = 25, ed = V(-0.7,-0.5,0), ee = 50,
+	qe = 55, je = -55, qd = -45, jd = -20 })
+P.Soco = pose({ pos = V(0,-0.65,-0.5), ry = 24, wy = 30, rx = -22, wx = -8,
+	bd = V(-0.05,0.02,-1), be = 0, ed = V(-0.5,-0.45,0.75), ee = 80,
+	qe = 60, je = -48, qd = -50, jd = -8 })
+P.Seguir = pose({ pos = V(0,-0.5,-0.3), ry = 30, wy = 34, rx = -12,
+	bd = V(-0.4,-0.15,-1), be = 18, ed = V(-0.55,-0.6,0.5), ee = 70,
+	qe = 40, je = -38, qd = -30, jd = -12 })
+P.Atingido = pose({ rx = 38, wx = 18, hx = 25, bd = V(0.8,0.25,0.55), be = 30,
+	ed = V(-0.8,0.45,0.5), ee = 25, qd = 45, jd = -60, qe = 10, je = -35 })
+
+function P.misturar(a, b, t)
+	local r = {}
+	for k, va in a do
+		local vb = b[k]
+		if typeof(va) == "Vector3" then
+			r[k] = va:Lerp(vb, t)
+		else
+			r[k] = va + (vb - va) * t
+		end
+	end
+	return r
+end
+
+local ALVO = Vector3.new(0, -1, 0)
+local function apontar(dir)
+	if dir.Magnitude < 1e-3 then return CFrame.identity end
+	dir = dir.Unit
+	local eixo = ALVO:Cross(dir)
+	local ang = math.acos(math.clamp(ALVO:Dot(dir), -1, 1))
+	if eixo.Magnitude < 1e-4 then eixo = Vector3.xAxis end
+	return CFrame.fromAxisAngle(eixo.Unit, ang)
+end
+
+local R6 = { RootJoint = "Root", ["Right Shoulder"] = "RightShoulder", ["Left Shoulder"] = "LeftShoulder",
+	["Right Hip"] = "RightHip", ["Left Hip"] = "LeftHip" }
+
+function P.mapearJuntas(personagem)
+	local juntas, r6 = {}, false
+	for _, d in personagem:GetDescendants() do
+		if d:IsA("Motor6D") or d.ClassName == "AnimationConstraint" then
+			if d.Name == "RootJoint" then r6 = true end
+			juntas[R6[d.Name] or d.Name] = d
+		end
+	end
+	return juntas, r6
+end
+
+local function rotC0(j)
+	if j:IsA("Motor6D") then return j.C0.Rotation end
+	local a = j.Attachment0
+	return a and a.CFrame.Rotation or CFrame.identity
+end
+
+-- Escreve a pose (chamar em RunService.PreSimulation)
+function P.aplicar(juntas, r6, p, peso)
+	local rad = math.rad
+	local quadril = CFrame.fromEulerAnglesYXZ(rad(p.rx), rad(p.ry), 0)
+	local cintura = CFrame.fromEulerAnglesYXZ(rad(p.wx), rad(p.wy), 0)
+	local torso = quadril * cintura
+	local cabeca = CFrame.fromEulerAnglesYXZ(rad(p.hx), 0, 0)
+
+	local function por(nome, rot, pos)
+		local j = juntas[nome]
+		if not j then return end
+		local c = rotC0(j)
+		local alvo = c:Inverse() * (CFrame.new(pos or Vector3.zero) * rot) * c
+		j.Transform = j.Transform:Lerp(alvo, peso)
+	end
+
+	if r6 then
+		por("Root", torso, p.pos * 0.6)
+	else
+		por("Root", quadril, p.pos)
+		por("Waist", cintura)
+	end
+	por("Neck", torso:Inverse() * cabeca)
+	por("RightShoulder", apontar(torso:Inverse() * p.bd))
+	por("LeftShoulder", apontar(torso:Inverse() * p.ed))
+	por("RightElbow", CFrame.Angles(rad(p.be), 0, 0))
+	por("LeftElbow", CFrame.Angles(rad(p.ee), 0, 0))
+	-- as pernas compensam a inclinação do quadril
+	local comp = r6 and 0.4 or 1
+	por("RightHip", quadril:Inverse() * CFrame.Angles(rad(p.qd * comp), 0, 0))
+	por("LeftHip", quadril:Inverse() * CFrame.Angles(rad(p.qe * comp), 0, 0))
+	por("RightKnee", CFrame.Angles(rad(p.jd), 0, 0))
+	por("LeftKnee", CFrame.Angles(rad(p.je), 0, 0))
+end
+
+return P
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="R3"><Properties><string name="Name">Efeitos</string><ProtectedString name="Source"><![CDATA[-- ReplicatedStorage > GolpeExtensor > Efeitos (ModuleScript, só usado no cliente)
+local TweenService = game:GetService("TweenService")
+local Debris = game:GetService("Debris")
+local Lighting = game:GetService("Lighting")
+local C = require(script.Parent.Config)
+
+local pasta = Instance.new("Folder")
+pasta.Name = "VFX_Extensor"
+pasta.Parent = workspace
+
+local rng = Random.new()
+local E = { Pasta = pasta }
+
+local function parte(cor, tamanho, cf, transp, forma)
+	local p = Instance.new("Part")
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+	p.Material = Enum.Material.Neon
+	p.Color, p.Size, p.CFrame, p.Transparency = cor, tamanho, cf, transp or 0
+	if forma == "bola" then p.Shape = Enum.PartType.Ball end
+	p.Parent = pasta
+	return p
+end
+
+local function animar(obj, dur, props, estilo)
+	TweenService:Create(obj, TweenInfo.new(dur, estilo or Enum.EasingStyle.Quart, Enum.EasingDirection.Out), props):Play()
+end
+
+local function sumir(p, dur, props)
+	props.Transparency = 1
+	animar(p, dur, props)
+	Debris:AddItem(p, dur + 0.05)
+end
+
+function E.som(nome, em, pitch)
+	local id = C.Sons[nome]
+	if not id or id == "" then return end
+	local s = Instance.new("Sound")
+	s.SoundId, s.PlaybackSpeed, s.Volume, s.Parent = id, pitch or 1, 1, em
+	s:Play()
+	Debris:AddItem(s, 5)
+end
+
+-- Anel feito de segmentos (sem precisar de malhas)
+local function criarAnel(n, cor, esp)
+	local segs = {}
+	for i = 1, n do segs[i] = parte(cor, Vector3.new(esp, esp, 1), CFrame.identity, 0.2) end
+	return segs
+end
+
+local function moverAnel(segs, cf, raio, transp, esp)
+	local n = #segs
+	local comp = 2 * math.pi * raio / n * 0.8
+	for i, s in segs do
+		local a = i / n * math.pi * 2
+		s.CFrame = cf * CFrame.new(math.cos(a) * raio, math.sin(a) * raio, 0) * CFrame.Angles(0, 0, a) * CFrame.Angles(math.pi/2, 0, 0)
+		s.Size = Vector3.new(esp, esp, comp)
+		s.Transparency = transp
+	end
+end
+
+function E.ondaDeChoque(cf, raioFinal, dur, cor, esp)
+	local segs = criarAnel(28, cor, esp)
+	local t0 = os.clock()
+	task.spawn(function()
+		while true do
+			local a = math.min((os.clock() - t0) / dur, 1)
+			local s = 1 - (1 - a)^4
+			moverAnel(segs, cf, 0.5 + raioFinal * s, a, esp * (1 - a) + 0.02)
+			if a >= 1 then break end
+			task.wait()
+		end
+		for _, p in segs do p:Destroy() end
+	end)
+end
+
+local function raio(a, b, cor, esp, vida)
+	local ant = a
+	for i = 1, 4 do
+		local alvo = a:Lerp(b, i / 4)
+		if i < 4 then alvo += rng:NextUnitVector() * (a - b).Magnitude * 0.22 end
+		local meio = (ant + alvo) / 2
+		local seg = parte(cor, Vector3.new(esp, esp, (alvo - ant).Magnitude), CFrame.lookAt(meio, alvo))
+		sumir(seg, vida, { Size = Vector3.new(0.01, 0.01, seg.Size.Z) })
+		ant = alvo
+	end
+end
+
+local function chao(pos, ignorar)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { pasta, ignorar }
+	return workspace:Raycast(pos, Vector3.new(0, -12, 0), params)
+end
+
+local function pedras(pos, n, forca, personagem)
+	local hit = chao(pos, personagem)
+	if not hit then return end
+	for _ = 1, n do
+		local ang = rng:NextNumber(0, math.pi * 2)
+		local r = rng:NextNumber(1.5, forca)
+		local ini = hit.Position + Vector3.new(math.cos(ang) * r, 0, math.sin(ang) * r)
+		local tam = rng:NextNumber(0.25, 0.9)
+		local p = parte(hit.Instance.Color, Vector3.one * tam, CFrame.new(ini))
+		p.Material = hit.Material ~= Enum.Material.Air and hit.Material or Enum.Material.Rock
+		sumir(p, rng:NextNumber(0.45, 0.9), {
+			CFrame = CFrame.new(ini + Vector3.new(math.cos(ang), rng:NextNumber(1, 3), math.sin(ang)) * (forca * 0.35))
+				* CFrame.Angles(rng:NextNumber(-3,3), rng:NextNumber(-3,3), rng:NextNumber(-3,3)) })
+	end
+end
+
+local function destaque(modelo, dur, cor)
+	local h = Instance.new("Highlight")
+	h.FillColor, h.OutlineColor, h.FillTransparency = cor, C.CorNucleo, 0.35
+	h.DepthMode = Enum.HighlightDepthMode.Occluded
+	h.Parent = modelo
+	animar(h, dur, { FillTransparency = 1, OutlineTransparency = 1 })
+	Debris:AddItem(h, dur)
+end
+
+local function mao(personagem)
+	return personagem:FindFirstChild("RightHand") or personagem:FindFirstChild("Right Arm")
+end
+local function posPunho(m)
+	if m.Name == "Right Arm" then return (m.CFrame * CFrame.new(0, -1, 0)).Position end
+	return m.Position
+end
+
+-- CARGA: devolve um controlador { atualizar(k, noMaximo, dt), maximo(), destruir() }
+function E.criarCarga(personagem)
+	local m = mao(personagem)
+	local hrp = personagem:FindFirstChild("HumanoidRootPart")
+	if not m or not hrp then return nil end
+
+	local nucleo = parte(C.CorNucleo, Vector3.one * 0.3, m.CFrame, 0, "bola")
+	local halo = parte(C.Cor, Vector3.one, m.CFrame, 0.55, "bola")
+	local casca = parte(C.Cor, Vector3.one * 2, m.CFrame, 0, "bola")
+	casca.Material = Enum.Material.ForceField
+	local luz = Instance.new("PointLight")
+	luz.Color, luz.Parent = C.Cor, nucleo
+	local faiscas = Instance.new("ParticleEmitter")
+	faiscas.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	faiscas.Color = ColorSequence.new(C.CorNucleo, C.Cor)
+	faiscas.LightEmission, faiscas.Lifetime = 1, NumberRange.new(0.2, 0.45)
+	faiscas.Speed, faiscas.SpreadAngle = NumberRange.new(3, 9), Vector2.new(180, 180)
+	faiscas.Size = NumberSequence.new(0.45, 0)
+	faiscas.Parent = nucleo
+	local a1, a2 = criarAnel(16, C.Cor, 0.09), criarAnel(12, C.CorExtra, 0.07)
+	E.som("Carga", hrp)
+
+	local giro, acArco, acSuga, acChao = 0, 0, 0, 0
+	local ctl = {}
+	function ctl.atualizar(k, noMaximo, dt)
+		if not m.Parent then return end
+		local p = posPunho(m)
+		local pulso = 1 + math.sin(os.clock() * (18 + 30 * k)) * (noMaximo and 0.18 or 0.07)
+		nucleo.CFrame, halo.CFrame, casca.CFrame = CFrame.new(p), CFrame.new(p), CFrame.new(p)
+		nucleo.Size = Vector3.one * (0.3 + 1.1 * k) * pulso
+		halo.Size = Vector3.one * (0.7 + 2 * k) * pulso
+		casca.Size = Vector3.one * (1.2 + 2.6 * k)
+		luz.Range, luz.Brightness = 6 + 14 * k, 1 + 4 * k
+		faiscas.Rate = 15 + 110 * k
+		giro += dt * (5 + 18 * k)
+		local base = CFrame.lookAt(p, p + hrp.CFrame.LookVector)
+		moverAnel(a1, base * CFrame.Angles(0.5, 0, giro), 1 + k * 0.8, 0.7 - 0.6 * k, 0.05 + 0.08 * k)
+		moverAnel(a2, base * CFrame.Angles(0, giro * 0.7, 1.2), 0.8 + k * 1.3, 0.8 - 0.6 * k, 0.04 + 0.06 * k)
+
+		acSuga += dt
+		if not noMaximo and acSuga > 0.045 - 0.025 * k then
+			acSuga = 0
+			local origem = p + rng:NextUnitVector() * rng:NextNumber(4, 8)
+			local f = parte(rng:NextNumber() < 0.25 and C.CorExtra or C.Cor,
+				Vector3.new(0.12, 0.12, 2), CFrame.lookAt(origem, p), 0.2)
+			animar(f, 0.2, { CFrame = CFrame.lookAt(p, p + (p - origem)), Size = Vector3.new(0.03, 0.03, 0.4) },
+				Enum.EasingStyle.Quad)
+			Debris:AddItem(f, 0.21)
+		end
+		acArco += dt
+		if k > 0.3 and acArco > 0.09 - 0.05 * k then
+			acArco = 0
+			raio(p, p + rng:NextUnitVector() * (1 + 2.5 * k), C.CorNucleo, 0.05 + 0.08 * k, 0.09)
+		end
+		acChao += dt
+		if acChao > 0.28 - 0.16 * k then
+			acChao = 0
+			local hit = chao(hrp.Position, personagem)
+			if hit then
+				E.ondaDeChoque(CFrame.new(hit.Position + Vector3.new(0, 0.15, 0)) * CFrame.Angles(math.pi/2, 0, 0),
+					3 + 4 * k, 0.35, C.Cor, 0.12)
+				pedras(hrp.Position, 2, 4, personagem)
+			end
+		end
+	end
+	function ctl.maximo()
+		local p = posPunho(m)
+		destaque(personagem, 0.6, C.Cor)
+		E.ondaDeChoque(CFrame.lookAt(p, p + hrp.CFrame.LookVector), 6, 0.25, C.CorNucleo, 0.3)
+		for _ = 1, 8 do raio(p, p + rng:NextUnitVector() * 5, C.CorExtra, 0.18, 0.18) end
+		sumir(parte(C.CorNucleo, Vector3.one, CFrame.new(p), 0.1, "bola"), 0.2, { Size = Vector3.one * 7 })
+		pedras(hrp.Position, 14, 7, personagem)
+		E.som("Maximo", hrp)
+	end
+	function ctl.destruir()
+		for _, p in { nucleo, halo, casca } do p:Destroy() end
+		for _, p in a1 do p:Destroy() end
+		for _, p in a2 do p:Destroy() end
+	end
+	return ctl
+end
+
+local function imagemResidual(personagem)
+	for _, p in personagem:GetChildren() do
+		if p:IsA("BasePart") and p.Name ~= "HumanoidRootPart" then
+			local tam = p.Name == "Head" and Vector3.one * 1.15 or p.Size
+			sumir(parte(C.Cor, tam, p.CFrame, 0.55), 0.22, { Size = tam * 0.8 })
+		end
+	end
+end
+
+function E.investida(personagem, dir, dur)
+	local hrp = personagem:FindFirstChild("HumanoidRootPart")
+	if not hrp then return end
+	E.som("Soco", hrp)
+	destaque(personagem, dur + 0.15, C.CorNucleo)
+	local ini = hrp.Position
+	E.ondaDeChoque(CFrame.lookAt(ini, ini + dir), 9, 0.3, C.CorNucleo, 0.45)
+	E.ondaDeChoque(CFrame.lookAt(ini - dir, ini), 6, 0.35, C.CorExtra, 0.25)
+	pedras(ini, 16, 6, personagem)
+	task.spawn(function()
+		local t0, ant, ultimaImg = os.clock(), ini, 0
+		while os.clock() - t0 < dur and hrp.Parent do
+			local m = mao(personagem)
+			if os.clock() - ultimaImg > 0.035 then ultimaImg = os.clock(); imagemResidual(personagem) end
+			if m then
+				local p = posPunho(m)
+				sumir(parte(C.CorNucleo, Vector3.one * 2.2, CFrame.new(p), 0, "bola"), 0.2, { Size = Vector3.one * 0.2 })
+				sumir(parte(C.Cor, Vector3.one * 3.4, CFrame.new(p), 0.5, "bola"), 0.25, { Size = Vector3.one * 0.5 })
+			end
+			for _ = 1, 4 do
+				local off = hrp.CFrame.RightVector * rng:NextNumber(-4, 4) + Vector3.yAxis * rng:NextNumber(-2.5, 3)
+				local c = hrp.Position + off
+				sumir(parte(C.CorNucleo, Vector3.new(0.07, 0.07, rng:NextNumber(4, 10)), CFrame.lookAt(c, c + dir), 0.3),
+					0.16, { CFrame = CFrame.lookAt(c - dir * 6, c) })
+			end
+			if (hrp.Position - ant).Magnitude > 4 then
+				E.ondaDeChoque(CFrame.lookAt(hrp.Position, hrp.Position + dir), 4.5, 0.25, C.Cor, 0.18)
+				ant = hrp.Position
+			end
+			task.wait()
+		end
+	end)
+end
+
+local function clarao(intensidade)
+	if not C.Flashes then return end
+	local cc = Instance.new("ColorCorrectionEffect")
+	cc.Brightness, cc.Contrast, cc.Saturation = 0.3 * intensidade, 0.45 * intensidade, -0.6 * intensidade
+	cc.TintColor = Color3.fromRGB(215, 230, 255)
+	cc.Parent = Lighting
+	animar(cc, 0.3, { Brightness = 0, Contrast = 0, Saturation = 0, TintColor = Color3.new(1, 1, 1) })
+	Debris:AddItem(cc, 0.32)
+end
+
+function E.impacto(pos, dir, personagem, participante)
+	local cf = CFrame.lookAt(pos, pos + dir)
+	if participante then clarao(1) end
+	sumir(parte(C.CorNucleo, Vector3.one * 2, cf, 0, "bola"), 0.22, { Size = Vector3.one * 11 })
+	sumir(parte(C.Cor, Vector3.one * 3, cf, 0.35, "bola"), 0.38, { Size = Vector3.one * 17 })
+	-- brilho horizontal tipo lente
+	sumir(parte(C.Cor, Vector3.new(2, 0.5, 0.5), CFrame.new(pos) * (workspace.CurrentCamera.CFrame.Rotation), 0.1),
+		0.3, { Size = Vector3.new(34, 0.05, 0.05) })
+	for i = 1, 3 do
+		E.ondaDeChoque(cf * CFrame.new(0, 0, -(i - 1) * 2.5), 14 - i * 3, 0.25 + i * 0.09, i == 2 and C.CorExtra or C.CorNucleo, 0.6 - i * 0.12)
+	end
+	for _ = 1, 30 do
+		local d = (dir * 1.6 + rng:NextUnitVector()).Unit
+		local comp = rng:NextNumber(3, 9)
+		local s = parte(rng:NextNumber() < 0.3 and C.CorExtra or C.CorNucleo,
+			Vector3.new(0.35, 0.35, comp), CFrame.lookAt(pos + d * 2, pos + d * 3))
+		local fim = pos + d * rng:NextNumber(9, 18)
+		sumir(s, rng:NextNumber(0.18, 0.34), { CFrame = CFrame.lookAt(fim, fim + d), Size = Vector3.new(0.02, 0.02, comp * 0.4) })
+	end
+	for _ = 1, 10 do raio(pos, pos + rng:NextUnitVector() * 8, C.Cor, 0.22, 0.2) end
+	pedras(pos, 26, 9, personagem)
+	local ancora = parte(C.Cor, Vector3.one, cf, 1)
+	E.som("Impacto", ancora)
+	Debris:AddItem(ancora, 4)
+end
+
+function E.quique(pos, normal)
+	local cf = CFrame.lookAt(pos, pos + normal)
+	E.ondaDeChoque(cf, 10, 0.4, C.CorNucleo, 0.5)
+	E.ondaDeChoque(cf, 6, 0.3, C.CorExtra, 0.3)
+	for _ = 1, 12 do raio(pos, pos + (normal + rng:NextUnitVector()).Unit * 7, C.Cor, 0.18, 0.2) end
+end
+
+return E
+]]></ProtectedString></Properties></Item><Item class="Script" referent="R4"><Properties><string name="Name">ExtensorCliente</string><token name="RunContext">2</token><ProtectedString name="Source"><![CDATA[-- StarterPlayer > StarterPlayerScripts > ExtensorCliente (LocalScript)
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CAS = game:GetService("ContextActionService")
+local TweenService = game:GetService("TweenService")
+
+local mod = ReplicatedStorage:WaitForChild("GolpeExtensor")
+local C = require(mod:WaitForChild("Config"))
+local P = require(mod:WaitForChild("Poses"))
+local E = require(mod:WaitForChild("Efeitos"))
+local evento = mod:WaitForChild("Evento")
+local eu = Players.LocalPlayer
+
+local anims = {}   -- [personagem] = estado de animação
+local recargaAte = 0
+local segurando = false
+local tremor, fovSoco = 0, 0
+local fovBase = nil
+
+-- ===== Interface: barra de carga =====
+local gui = Instance.new("ScreenGui")
+gui.Name, gui.ResetOnSpawn, gui.Parent = "ExtensorUI", false, eu:WaitForChild("PlayerGui")
+local fundo = Instance.new("Frame")
+fundo.AnchorPoint, fundo.Position = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 0.8, 0)
+fundo.Size, fundo.BackgroundColor3, fundo.BackgroundTransparency = UDim2.fromOffset(220, 12), Color3.new(0, 0, 0), 0.4
+fundo.Visible, fundo.Parent = false, gui
+Instance.new("UICorner", fundo)
+local barra = Instance.new("Frame")
+barra.Size, barra.BackgroundColor3, barra.BorderSizePixel, barra.Parent = UDim2.fromScale(0, 1), C.Cor, 0, fundo
+Instance.new("UICorner", barra)
+local texto = Instance.new("TextLabel")
+texto.BackgroundTransparency, texto.Size, texto.Position = 1, UDim2.new(1, 0, 0, 26), UDim2.fromOffset(0, -30)
+texto.Font, texto.TextSize, texto.TextColor3 = Enum.Font.GothamBlack, 20, C.CorNucleo
+texto.TextStrokeTransparency, texto.Parent = 0.3, fundo
+
+-- ===== Travas de movimento (só no meu personagem) =====
+local travas, originais = {}, nil
+local function atualizarTravas()
+	local hum = eu.Character and eu.Character:FindFirstChildOfClass("Humanoid")
+	if not hum then return end
+	local menor, atordoado = nil, travas.stun ~= nil
+	for _, v in travas do menor = math.min(menor or v, v) end
+	if menor then
+		originais = originais or { hum, hum.WalkSpeed, hum.JumpPower, hum.JumpHeight }
+		hum.WalkSpeed, hum.JumpPower, hum.JumpHeight = menor, 0, 0
+		hum.AutoRotate = false
+	elseif originais then
+		if originais[1] == hum then
+			hum.WalkSpeed, hum.JumpPower, hum.JumpHeight = originais[2], originais[3], originais[4]
+			hum.AutoRotate = true
+		end
+		originais = nil
+	end
+end
+local function travar(nome, v) travas[nome] = v; atualizarTravas() end
+
+local function duracoes(a)
+	if a.rapido then return C.PreparoCombo, C.CargaCombo end
+	return C.Preparo, C.Carga
+end
+
+local function limpar(char)
+	local a = anims[char]
+	if not a then return end
+	if a.carga then a.carga.destruir() end
+	if a.dash then a.dash() end
+	for _, j in a.juntas do j.Transform = CFrame.identity end
+	anims[char] = nil
+	if char == eu.Character then
+		travar("carga", nil)
+		fundo.Visible, segurando = false, false
+	end
+end
+
+local function novaAnim(char, fase, rapido)
+	limpar(char)
+	local juntas, r6 = P.mapearJuntas(char)
+	local a = { fase = fase, t = 0, rapido = rapido, juntas = juntas, r6 = r6 }
+	anims[char] = a
+	return a
+end
+
+local function olharPlano()
+	local v = workspace.CurrentCamera.CFrame.LookVector * Vector3.new(1, 0, 1)
+	local hrp = eu.Character.HumanoidRootPart
+	return v.Magnitude > 0.1 and v.Unit or hrp.CFrame.LookVector
+end
+
+-- Investida feita no cliente dono (resposta imediata); o servidor valida o acerto
+local function investir(a, char, dir)
+	local hrp = char:FindFirstChild("HumanoidRootPart")
+	if not hrp then return end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { char, E.Pasta }
+	params.RespectCanCollide = true
+
+	local att = Instance.new("Attachment", hrp)
+	local lv = Instance.new("LinearVelocity")
+	lv.Attachment0, lv.RelativeTo = att, Enum.ActuatorRelativeTo.World
+	lv.MaxForce = hrp.AssemblyMass * 4000
+	lv.Parent = hrp
+	hrp.CFrame = CFrame.lookAt(hrp.Position, hrp.Position + dir)
+
+	local vel = C.DistanciaInvestida / C.TempoInvestida
+	local t0, conn = os.clock(), nil
+	local function parar()
+		if conn then conn:Disconnect(); conn = nil end
+		if lv.Parent then lv:Destroy(); att:Destroy(); hrp.AssemblyLinearVelocity = Vector3.zero end
+		a.dash = nil
+	end
+	conn = RunService.PreSimulation:Connect(function(dt)
+		local hit = workspace:Raycast(hrp.Position, dir * (vel * dt + 3), params)
+		if os.clock() - t0 >= C.TempoInvestida or hit then return parar() end
+		lv.VectorVelocity = dir * vel
+	end)
+	a.dash = parar
+end
+
+local function soltar(char, dir)
+	local a = anims[char]
+	if not a then a = novaAnim(char, "maximo", false) end
+	if a.carga then a.carga.destruir(); a.carga = nil end
+	a.fase, a.t = "soco", 0
+	E.investida(char, dir, C.TempoInvestida)
+	if char == eu.Character then
+		fundo.Visible, segurando = false, false
+		fovSoco, tremor = 16, 0.6
+		investir(a, char, dir)
+		evento:FireServer("Soltar", dir)
+	end
+end
+
+local function pedir(_, estado)
+	if estado == Enum.UserInputState.Begin then
+		segurando = true
+		local char = eu.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if not hum or hum.Health <= 0 or anims[char] or char:GetAttribute("Atordoado") or os.clock() < recargaAte then
+			return Enum.ContextActionResult.Pass
+		end
+		local ultimo = char:GetAttribute("UltimoAcertoEm")
+		local rapido = C.ForcarModoCombo or (ultimo ~= nil and workspace:GetServerTimeNow() - ultimo <= C.JanelaCombo)
+		recargaAte = os.clock() + C.Recarga
+		local a = novaAnim(char, "preparo", rapido)
+		a.carga = E.criarCarga(char)
+		travar("carga", C.VelocidadeCarregando)
+		fundo.Visible = true
+		evento:FireServer("Iniciar")
+	elseif estado == Enum.UserInputState.End or estado == Enum.UserInputState.Cancel then
+		segurando = false
+	end
+	return Enum.ContextActionResult.Sink
+end
+CAS:BindAction("Extensor", pedir, true, table.unpack(C.Teclas))
+CAS:SetTitle("Extensor", "SOCO")
+
+evento.OnClientEvent:Connect(function(acao, x, y, z)
+	if acao == "Inicio" then
+		local a = novaAnim(x, "preparo", y)
+		a.carga = E.criarCarga(x)
+	elseif acao == "Recusado" then
+		limpar(eu.Character)
+		recargaAte = os.clock() + 0.3
+	elseif acao == "Soltar" then
+		if x == eu.Character then
+			-- soltura automática feita pelo servidor
+			local a = anims[x]
+			if a and (a.fase == "carga" or a.fase == "maximo" or a.fase == "preparo") then soltar(x, y) end
+		elseif x then
+			soltar(x, y)
+		end
+	elseif acao == "Cancelar" then
+		limpar(x)
+	elseif acao == "Errou" then
+		local a = anims[x]
+		if a then a.errou = true end
+	elseif acao == "Quique" then
+		E.quique(x, y)
+	elseif acao == "Impacto" then
+		local atacante, dir, lista = x, y, z
+		if not atacante then return end
+		local participa = atacante == eu.Character
+		local a = anims[atacante]
+		if a then
+			a.acertou, a.congelar = true, C.HitStop
+			if a.dash then a.dash() end
+		end
+		for _, item in lista do
+			local alvo = item.alvo
+			if not alvo then continue end
+			local meu = alvo == eu.Character
+			participa = participa or meu
+			E.impacto(item.pos, dir, alvo, meu or atacante == eu.Character)
+			local v = novaAnim(alvo, "atingido", false)
+			v.dur = item.dur
+			if meu then
+				travar("stun", 0)
+				task.delay(item.dur, function()
+					if anims[alvo] == v or not anims[alvo] then travar("stun", nil) end
+				end)
+			end
+		end
+		if participa then tremor, fovSoco = 1.6, -12 end
+	end
+end)
+
+-- ===== Linha do tempo da animação =====
+local function suave(x) x = math.clamp(x, 0, 1); return x * x * (3 - 2 * x) end
+
+local function amostrar(char, a, dt)
+	local prep, carga = duracoes(a)
+	local t = a.t
+	local meu = char == eu.Character
+
+	if a.fase == "preparo" then
+		local k = suave(t / prep)
+		if a.carga then a.carga.atualizar(0.05 * k, false, dt) end
+		if t >= prep then a.fase, a.t = "carga", 0 end
+		return P.misturar(P.Neutro, P.Preparo, k), math.min(t / 0.08, 1)
+
+	elseif a.fase == "carga" then
+		local k = math.clamp(t / carga, 0, 1)
+		-- o braço estende rápido; o corpo vai comprimindo até o limite
+		local p = P.misturar(P.Preparo, P.Carga, suave(k / 0.35))
+		p = P.misturar(p, P.Maximo, k * k)
+		local n = k * k * 2.4
+		p.wy += math.noise(os.clock() * 28, 1) * n * 3
+		p.bd += Vector3.new(math.noise(os.clock() * 33, 2), math.noise(os.clock() * 31, 3), 0) * n * 0.05
+		if a.carga then a.carga.atualizar(k, false, dt) end
+		if meu then
+			barra.Size = UDim2.fromScale(k, 1)
+			barra.BackgroundColor3 = C.Cor:Lerp(C.CorNucleo, k)
+			texto.Text = a.rapido and "COMBO!" or "CARREGANDO"
+			tremor = math.max(tremor, k * 0.25)
+		end
+		if t >= carga then
+			a.fase, a.t = "maximo", 0
+			if a.carga then a.carga.maximo() end
+			if meu then texto.Text = "MÁXIMO!"; tremor = 0.8 end
+		end
+		return p, 1
+
+	elseif a.fase == "maximo" then
+		local p = P.misturar(P.Maximo, P.Maximo, 0)
+		p.wy += math.noise(os.clock() * 40, 4) * 6
+		p.pos += Vector3.new(math.noise(os.clock() * 45, 5), math.noise(os.clock() * 37, 6), 0) * 0.16
+		if a.carga then a.carga.atualizar(1, true, dt) end
+		if meu and t >= C.MinimoNoMaximo and (not segurando or t >= C.SegurarMaximo) then
+			soltar(char, olharPlano())
+		end
+		return p, 1
+
+	elseif a.fase == "soco" then
+		-- aceleração explosiva: o arco inteiro acontece em ~0,1 s
+		local k = math.clamp(t / 0.1, 0, 1)
+		local p
+		if k < 0.45 then
+			p = P.misturar(P.Maximo, P.Arranque, (k / 0.45)^2)
+		else
+			p = P.misturar(P.Arranque, P.Soco, 1 - (1 - (k - 0.45) / 0.55)^3)
+		end
+		local fim = a.acertou and C.CancelarApos or C.TempoInvestida + 0.04
+		if t >= fim then a.fase, a.t = "recuperar", 0 end
+		return p, 1
+
+	elseif a.fase == "recuperar" then
+		local dur = a.acertou and C.RecuperarAcerto - C.CancelarApos or C.RecuperarErro
+		if meu then
+			-- acertou: livre imediatamente para continuar o combo
+			if a.acertou then travar("carga", nil) end
+		end
+		local k = math.clamp(t / dur, 0, 1)
+		local p = P.misturar(P.Soco, P.Seguir, suave(k / 0.35))
+		return p, 1 - suave((k - 0.45) / 0.55), k >= 1
+
+	else -- atingido
+		local k = suave(t / 0.07)
+		local p = P.misturar(P.Neutro, P.Atingido, k)
+		p.rx += math.sin(t * 9) * 5
+		local resta = (a.dur or 0.5) - t
+		return p, math.clamp(resta / 0.2, 0, 1), resta <= 0
+	end
+end
+
+RunService.PreSimulation:Connect(function(dt)
+	for char, a in anims do
+		if not char.Parent then limpar(char); continue end
+		if a.congelar and a.congelar > 0 then
+			a.congelar -= dt -- hit-stop: pose congelada
+		else
+			a.t += dt
+		end
+		local pose, peso, acabou = amostrar(char, a, dt)
+		if anims[char] ~= a then continue end
+		if acabou then
+			limpar(char)
+		else
+			P.aplicar(a.juntas, a.r6, pose, peso)
+		end
+	end
+end)
+
+-- ===== Câmera: tremor e impacto de FOV =====
+RunService:BindToRenderStep("ExtensorCamera", Enum.RenderPriority.Camera.Value + 1, function(dt)
+	local cam = workspace.CurrentCamera
+	if tremor > 0.01 and C.TremorCamera > 0 then
+		local f = tremor * C.TremorCamera
+		local t = os.clock() * 35
+		cam.CFrame *= CFrame.new(math.noise(t, 0) * f * 0.7, math.noise(0, t) * f * 0.7, 0)
+			* CFrame.Angles(0, 0, math.noise(t, t) * f * 0.04)
+	end
+	tremor *= math.exp(-dt * 7)
+	if math.abs(fovSoco) > 0.1 then
+		fovBase = fovBase or cam.FieldOfView
+		cam.FieldOfView = fovBase + fovSoco
+		fovSoco *= math.exp(-dt * 8)
+	elseif fovBase then
+		cam.FieldOfView, fovBase = fovBase, nil
+	end
+end)
+
+eu.CharacterAdded:Connect(function()
+	travas, originais, recargaAte, segurando = {}, nil, 0, false
+	fundo.Visible = false
+end)
+]]></ProtectedString></Properties></Item></Item></Item></roblox>

@@ -1,0 +1,44 @@
+{
+  "attacks_in_hud": [
+    "Starter",
+    "Ender",
+    "ComboExtender",
+    "Counter"
+  ],
+  "slot_count": 4,
+  "old_attacks_removed_from_hotbar": [
+    "Special (Rajada)",
+    "legacy Extensor"
+  ],
+  "keys": {
+    "Starter": "H / ButtonR1",
+    "Ender": "G / ButtonX",
+    "ComboExtender": "F / ButtonY",
+    "Counter": "R / ButtonL1"
+  },
+  "module_folders": {
+    "GolpeAgarrao": "ReplicatedStorage.GolpeAgarrao",
+    "GolpeEnder": "ReplicatedStorage.GolpeEnder",
+    "GolpeExtensor": "ReplicatedStorage.GolpeExtensor",
+    "GolpeCounter": "ReplicatedStorage.GolpeCounter"
+  },
+  "server_scripts": [
+    "src/combo_starter/ComboStarter.server.lua",
+    "src/combo_ender/ComboEnder.server.lua",
+    "src/combo_extender/ComboExtender.server.lua",
+    "src/combo_counter/ComboCounter.server.lua"
+  ],
+  "client_scripts": [
+    "src/combo_starter/AgarraoCliente.client.lua",
+    "src/combo_ender/EnderCliente.client.lua",
+    "src/combo_extender/ExtensorCliente.client.lua",
+    "src/combo_counter/CounterCliente.client.lua"
+  ],
+  "button_behavior": {
+    "Starter": "activated",
+    "Ender": "activated",
+    "ComboExtender": "hold_begin_end",
+    "Counter": "activated"
+  },
+  "counter_integration": "Counter BindableFunction is called by Starter, Ender, Extender and the base CombatService before damage."
+}

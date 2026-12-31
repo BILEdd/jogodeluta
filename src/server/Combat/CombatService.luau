@@ -69,6 +69,21 @@ function CombatService.strike(player: Player, attacker: Model, kind: string, sca
 			continue
 		end
 
+		-- O Counter pode interceptar ataques comuns (M1 e habilidades deste serviço)
+		-- antes de o dano ser aplicado. Os golpes Starter/Ender/Extender também
+		-- chamam a mesma BindableFunction nos próprios scripts de servidor.
+		local counter = game:GetService("ServerStorage"):FindFirstChild("TentarContraAtaque")
+		if counter and counter:IsA("BindableFunction") then
+			local ok, intercepted = pcall(function()
+				return counter:Invoke(attacker, victim)
+			end)
+			if ok and intercepted == true then
+				continue
+			elseif not ok then
+				warn("[CombatService] Counter falhou: " .. tostring(intercepted))
+			end
+		end
+
 		local blocked = false
 		if victim:GetAttribute("Blocking") and not info.breaksBlock then
 			blocked = other.CFrame.LookVector:Dot(-forward) > 0.2
@@ -85,6 +100,13 @@ function CombatService.strike(player: Player, attacker: Model, kind: string, sca
 				victim:SetAttribute("Blocking", false)
 			end
 		end
+
+		-- Os ataques Combo Starter/Ender leem este carimbo para detectar a janela
+		-- de combo. Só um acerto não bloqueado abre a continuação.
+		if not blocked then
+			attacker:SetAttribute("UltimoAcertoEm", workspace:GetServerTimeNow())
+		end
+
 		Remotes.get("Event"):FireAllClients("Hit", victim, {
 			attacker = attacker, kind = kind, damage = math.floor(damage + 0.5), blocked = blocked, knock = knock,
 		})

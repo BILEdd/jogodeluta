@@ -24,6 +24,7 @@ type SlotView = {
 	cover: Frame,
 	timer: TextLabel,
 	stroke: UIStroke,
+	accent: Color3,
 }
 
 type HintView = {
@@ -70,8 +71,7 @@ local function makeLabel(parent: Instance, text: string, size: number, color: Co
 	return make("TextLabel", props, parent)
 end
 
--- Para ações contínuas (Soco, Defesa e Punho Eco), pressionar inicia
--- a ação e soltar encerra. A soltura é observada no botão e globalmente.
+-- Para ações contínuas, pressionar inicia a ação e soltar encerra.
 local function bindHold(button: GuiButton, ability: string)
 	local held = false
 	local activeInputType: Enum.UserInputType? = nil
@@ -133,9 +133,13 @@ end
 
 local function createSkillSlot(parent: Frame, slotData: { ability: string?, keyName: string }, x: number, width: number)
 	local ability = slotData.ability
-	local displayName = if ability == "Charge" then "Punho eco"
-		elseif ability == "Special" then "Rajada"
-		else "livre"
+	local displayNames = {
+		Starter = if TOUCH then "Starter" else "Combo Starter",
+		Ender = if TOUCH then "Ender" else "Combo Ender",
+		ComboExtender = if TOUCH then "Extender" else "Combo Extender",
+		Counter = if TOUCH then "Counter" else "Combo Counter",
+	}
+	local displayName = if ability then (displayNames[ability] or ability) else "livre"
 
 	local button = make("TextButton", {
 		Name = if ability then "Skill_" .. ability else "EmptySlot_" .. slotData.keyName,
@@ -151,7 +155,11 @@ local function createSkillSlot(parent: Frame, slotData: { ability: string?, keyN
 	}, parent) :: TextButton
 
 	local nameLabel = makeLabel(button, displayName, if TOUCH then 17 else 21,
-		if ability then Theme.Texto else Theme.Suave, Theme.Forte, {
+		if ability == "Starter" then Color3.fromRGB(255, 135, 30)
+			elseif ability == "Ender" then Color3.fromRGB(135, 75, 255)
+			elseif ability == "ComboExtender" then Color3.fromRGB(70, 150, 255)
+			elseif ability == "Counter" then Color3.fromRGB(255, 45, 45)
+			elseif ability then Theme.Texto else Theme.Suave, Theme.Forte, {
 			Position = UDim2.fromOffset(0, 0),
 			Size = UDim2.new(1, -48, 1, 0),
 			TextXAlignment = Enum.TextXAlignment.Left,
@@ -161,6 +169,15 @@ local function createSkillSlot(parent: Frame, slotData: { ability: string?, keyN
 
 	local keyBadge, keyLabel, stroke = makeKeyBadge(button, slotData.keyName, width - 42, 8, 40)
 	keyBadge.Name = "KeyBadge"
+
+	-- Cores dos quatro ataques novos: Starter laranja, Ender roxo,
+	-- Extender azul e Counter vermelho.
+	local accent = if ability == "ComboExtender" then Color3.fromRGB(70, 150, 255)
+		elseif ability == "Starter" then Color3.fromRGB(255, 135, 30)
+		elseif ability == "Ender" then Color3.fromRGB(135, 75, 255)
+		elseif ability == "Counter" then Color3.fromRGB(255, 45, 45)
+		else Theme.Texto
+	stroke.Color = accent
 
 	if not ability then
 		return
@@ -191,13 +208,14 @@ local function createSkillSlot(parent: Frame, slotData: { ability: string?, keyN
 		cover = cover,
 		timer = timer,
 		stroke = stroke,
+		accent = accent,
 	}
 
-	if ability == "Charge" then
+	if ability == "ComboExtender" then
 		bindHold(button, ability)
-	elseif ability == "Special" then
+	else
 		button.Activated:Connect(function()
-			callbacks.press(ability)
+			callbacks.press(ability :: string)
 		end)
 	end
 end
@@ -267,7 +285,7 @@ function HUD.flash(ability: string)
 		slot.stroke.Transparency = 0
 		task.delay(0.18, function()
 			if slot.stroke.Parent then
-				slot.stroke.Color = Theme.Texto
+				slot.stroke.Color = slot.accent
 				slot.stroke.Transparency = 0.08
 			end
 		end)
@@ -288,7 +306,17 @@ function HUD.update(state: { equipped: boolean, energy: number, cooldowns: { [st
 	gui.Enabled = state.equipped
 	energy = state.energy
 	energyStamp = workspace:GetServerTimeNow()
-	cooldowns = state.cooldowns
+	cooldowns = table.clone(state.cooldowns)
+
+	local now = workspace:GetServerTimeNow()
+	for ability, expiresAt in customCooldowns do
+		if expiresAt > now then
+			cooldowns[ability] = math.max(cooldowns[ability] or 0, expiresAt)
+		else
+			customCooldowns[ability] = nil
+		end
+	end
+
 	if state.reason then HUD.message(state.reason) end
 end
 
@@ -314,71 +342,22 @@ function HUD.setQualityText(_name: string)
 	-- Sem texto de qualidade no HUD de combate.
 end
 
+-- Ajusta a escala da interface ao tamanho da tela.
+-- A versão anterior tinha aqui um bloco antigo de criação de slots, com
+-- variáveis que não existiam; isso interrompia HUD.init antes de criar as GUIs.
 local function resize()
 	local camera = workspace.CurrentCamera
 	if not camera then
 		return
 	end
 
-	local info = (StyleConfig.Abilities :: any)[ability]
-	local card = button(parent, "", size, position)
-	card.Name = "Skill_" .. ability
-	card.Text = ""
-	card.BackgroundColor3 = Theme.Painel
-	card.BackgroundTransparency = 0.08
-	card.AutoButtonColor = false
-	local stroke = make("UIStroke", {
-		Color = Theme.Borda, Thickness = 1, Transparency = 0.12,
-	}, card) :: UIStroke
-	label(card, slotData.keyName, 11, Theme.Destaque, Theme.Titulo, {
-		Position = UDim2.fromOffset(7, 5), Size = UDim2.fromOffset(22, 15),
-		TextXAlignment = Enum.TextXAlignment.Left,
-	})
-	local glyph = if ability == "Charge" then "◇" else "✦"
-	label(card, glyph, 25, Theme.Texto, Theme.Titulo, {
-		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.43, 0),
-		Size = UDim2.fromOffset(34, 34), TextXAlignment = Enum.TextXAlignment.Center,
-	})
-	label(card, info.name, 10, Theme.Texto, Theme.Forte, {
-		AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -5),
-		Size = UDim2.new(1, -8, 0, 17), TextXAlignment = Enum.TextXAlignment.Center,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-	})
-	local cover = make("Frame", {
-		AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1),
-		Size = UDim2.fromScale(1, 0), BackgroundColor3 = Theme.Contorno,
-		BackgroundTransparency = 0.22, BorderSizePixel = 0, ZIndex = 4,
-	}, card)
-	make("UICorner", { CornerRadius = UDim.new(0, 8) }, cover)
-	local timer = label(card, "", 19, Theme.Texto, Theme.Titulo, {
-		Size = UDim2.fromScale(1, 0.65), ZIndex = 5,
-		TextXAlignment = Enum.TextXAlignment.Center,
-	})
-	slots[ability] = { cover = cover, timer = timer, stroke = stroke }
-	bindHold(card, ability)
-end
+	local scale = root:FindFirstChildOfClass("UIScale") :: UIScale?
+	if not scale then
+		return
+	end
 
-local function createRightHint(parent: Instance, hint: any, index: number)
-	local row = make("Frame", {
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -22, 0.5, (index - 2) * 42),
-		Size = UDim2.fromOffset(148, 32),
-		BackgroundTransparency = 1,
-	}, parent)
-	local text = label(row, hint.text, 14, Theme.Texto, Theme.Forte, {
-		AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -38, 0.5, 0),
-		Size = UDim2.fromOffset(92, 26), TextXAlignment = Enum.TextXAlignment.Right,
-	})
-	hints[hint.ability] = text
-	local key = make("Frame", {
-		AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0),
-		Size = UDim2.fromOffset(30, 28), BackgroundColor3 = Theme.Painel,
-		BorderSizePixel = 0,
-	}, row)
-	Theme.plate(key)
-	label(key, hint.keyName, 11, Theme.Texto, Theme.Titulo, {
-		Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center,
-	})
+	local referenceWidth = if TOUCH then 844 else 1280
+	scale.Scale = math.clamp(camera.ViewportSize.X / referenceWidth, 0.7, 1.12)
 end
 
 function HUD.init(handlers: Callbacks)
@@ -389,6 +368,11 @@ function HUD.init(handlers: Callbacks)
 	if old then
 		old:Destroy()
 	end
+
+	slots = {}
+	hints = {}
+	cooldowns = {}
+	customCooldowns = {}
 
 	gui = make("ScreenGui", {
 		Name = "PulsoHUD",
@@ -424,8 +408,8 @@ function HUD.init(handlers: Callbacks)
 		ZIndex = 2,
 	})
 
-	-- Hotbar horizontal. No celular, larguras compactas para continuar tocável.
-	local widths = if TOUCH then { 104, 100, 62, 62 } else { 200, 190, 130, 130 }
+	-- Hotbar horizontal com os quatro slots definidos em HudConfig.
+	local widths = if TOUCH then { 130, 130, 130, 130 } else { 185, 185, 185, 185 }
 	local dividerGap = if TOUCH then 10 else 23
 	local totalWidth = 0
 	for index, width in widths do
@@ -467,10 +451,10 @@ function HUD.init(handlers: Callbacks)
 
 	-- Ações básicas à direita. São TextButtons reais e funcionam por toque e mouse.
 	createRightHint(root, "Pulse", "Soco", "M1", 0.57)
-	createRightHint(root, "Block", "Defesa", "F", 0.655)
+	createRightHint(root, "Block", "Defesa", "Shift", 0.655)
 	createRightHint(root, "Dash", "Esquiva", "Q", 0.74)
 
-	makeLabel(root, "Combo: clique      Investida: Q      Defesa: F", if TOUCH then 14 else 17,
+	makeLabel(root, "Combo: clique      Esquiva: Q      Defesa: Shift", if TOUCH then 14 else 17,
 		Theme.Texto, Theme.Forte, {
 			AnchorPoint = Vector2.new(0.5, 1),
 			Position = UDim2.new(0.5, 0, 1, if TOUCH then -76 else -64),
@@ -553,9 +537,9 @@ function HUD.init(handlers: Callbacks)
 				elseif not hasEnergy then "SEM ENERGIA"
 				else ""
 
-			slot.nameLabel.TextColor3 = if cooling or not hasEnergy then Theme.Suave else Theme.Texto
-			slot.keyLabel.TextColor3 = if cooling or not hasEnergy then Theme.Suave else Theme.Texto
-			slot.stroke.Color = if cooling or not hasEnergy then Theme.Suave else Theme.Texto
+			slot.nameLabel.TextColor3 = if cooling or not hasEnergy then Theme.Suave else slot.accent
+			slot.keyLabel.TextColor3 = if cooling or not hasEnergy then Theme.Suave else slot.accent
+			slot.stroke.Color = if cooling or not hasEnergy then Theme.Suave else slot.accent
 			slot.stroke.Transparency = if cooling or not hasEnergy then 0.45 else 0.08
 		end
 

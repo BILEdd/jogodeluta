@@ -25,22 +25,41 @@ local equipped = false
 local awakened = false
 local charging = false
 local attacking = false
-local chargeConfirmed = false -- o servidor aceitou a carga
+local chargeConfirmed = false
 local blocking = false
 local auras: { [Model]: () -> () } = {}
-local serial: { [Model]: number } = {} -- invalida efeitos agendados
+local serial: { [Model]: number } = {}
 
 local function send(action: string)
 	request:FireServer(action)
 end
 
-local function sendExtensorInput(state: Enum.UserInputState)
+local ATTACK_BRIDGES = {
+	Starter = "ComboStarterHUDInput",
+	Ender = "ComboEnderHUDInput",
+	ComboExtender = "ComboExtenderHUDInput",
+	Counter = "ComboCounterHUDInput",
+}
+
+local function prepareAttackBridges()
 	local playerGui = player:WaitForChild("PlayerGui")
-	local bridge = playerGui:FindFirstChild("ExtensorHUDInput")
+	for _, bridgeName in ATTACK_BRIDGES do
+		local old = playerGui:FindFirstChild(bridgeName)
+		if old then old:Destroy() end
+		local bridge = Instance.new("BindableEvent")
+		bridge.Name = bridgeName
+		bridge.Parent = playerGui
+	end
+end
+
+local function sendAttackInput(ability: string, state: Enum.UserInputState)
+	local bridgeName = (ATTACK_BRIDGES :: any)[ability]
+	local playerGui = player:WaitForChild("PlayerGui")
+	local bridge = bridgeName and playerGui:FindFirstChild(bridgeName)
 	if bridge and bridge:IsA("BindableEvent") then
 		bridge:Fire(state)
 	else
-		HUD.message("Soco Extensor ainda não carregou")
+		HUD.message(ability .. " ainda não carregou")
 	end
 end
 
@@ -246,7 +265,7 @@ function events.Hit(victim, data)
 	if not data.blocked then
 		local isDummy = CollectionService:HasTag(victim, "PulsoDummy")
 		if mineVictim then
-			bump(victim) -- cancela efeitos agendados do golpe interrompido
+			bump(victim)
 			charging = false
 			HUD.charge(false)
 			root.AssemblyLinearVelocity = data.knock
@@ -278,17 +297,14 @@ local function press(ability: string)
 				task.wait(0.1)
 			end
 		end)
-	elseif ability == "Charge" then
-		charging, chargeConfirmed = true, false
-		HUD.charge(true)
-		send("ChargeStart")
 	elseif ability == "Block" then
 		blocking = true
 		send("BlockStart")
-	elseif ability == "Extensor" then
-		HUD.cooldown("Extensor", StyleConfig.Abilities.Extensor.cooldown)
-		HUD.flash("Extensor")
-		sendExtensorInput(Enum.UserInputState.Begin)
+	elseif (ATTACK_BRIDGES :: any)[ability] then
+		local info = (StyleConfig.Abilities :: any)[ability]
+		if info then HUD.cooldown(ability, info.cooldown) end
+		HUD.flash(ability)
+		sendAttackInput(ability, Enum.UserInputState.Begin)
 	else
 		send(ability)
 	end
@@ -297,15 +313,11 @@ end
 local function release(ability: string)
 	if ability == "Pulse" then
 		attacking = false
-	elseif ability == "Charge" and charging then
-		charging = false
-		HUD.charge(false)
-		send("ChargeRelease")
 	elseif ability == "Block" and blocking then
 		blocking = false
 		send("BlockEnd")
-	elseif ability == "Extensor" then
-		sendExtensorInput(Enum.UserInputState.End)
+	elseif ability == "ComboExtender" then
+		sendAttackInput(ability, Enum.UserInputState.End)
 	end
 end
 
@@ -343,7 +355,7 @@ local function action(name: string)
 	elseif name == "Quality" then
 		VFX.quality = if VFX.quality == "Alta" then "Baixa" else "Alta"
 		HUD.setQualityText(VFX.quality)
-		resetAuras() -- recriadas com a nova qualidade
+		resetAuras()
 	end
 end
 
@@ -353,6 +365,7 @@ function StyleController.start()
 		VFX.quality = "Baixa"
 	end
 
+	prepareAttackBridges()
 	HUD.init({ press = press, release = release, action = action })
 	HUD.setQualityText(VFX.quality)
 	SelectionScreen.init(function()
@@ -384,12 +397,9 @@ function StyleController.start()
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
 			press("Pulse")
 		end
-		if input.KeyCode == Enum.KeyCode.ButtonY then
-			press("Extensor")
-		end
 		for _, ability in StyleConfig.Order do
-			local key = (StyleConfig.Abilities :: any)[ability].key
-			if key and input.KeyCode == key then
+			local info = (StyleConfig.Abilities :: any)[ability]
+			if info.key == input.KeyCode or info.gamepadKey == input.KeyCode then
 				press(ability)
 			end
 		end
@@ -405,19 +415,19 @@ function StyleController.start()
 			action("Demo")
 		end
 	end)
+
 	UserInputService.InputEnded:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
 			release("Pulse")
-		elseif input.KeyCode == StyleConfig.Abilities.Charge.key then
-			release("Charge")
-		elseif input.KeyCode == StyleConfig.Abilities.Block.key then
-			release("Block")
-		elseif input.KeyCode == StyleConfig.Abilities.Extensor.key or input.KeyCode == Enum.KeyCode.ButtonY then
-			release("Extensor")
+		end
+		for _, ability in StyleConfig.Order do
+			local info = (StyleConfig.Abilities :: any)[ability]
+			if info.key == input.KeyCode or info.gamepadKey == input.KeyCode then
+				release(ability)
+			end
 		end
 	end)
 
-	-- cria/remove auras conforme o atributo replicado (vale para quem entrou depois)
 	RunService.Heartbeat:Connect(function()
 		for _, other in Players:GetPlayers() do
 			local character = other.Character
