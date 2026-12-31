@@ -350,6 +350,8 @@ end
 local function action(name: string)
 	if name == "Panel" then
 		HUD.togglePanel()
+	elseif name == "SelectStyle" then
+		if not SelectionScreen.isOpen() then SelectionScreen.show(true) end
 	elseif name == "Demo" then
 		localScene("Demonstracao", nil)
 	elseif name == "Awaken" then
@@ -370,7 +372,22 @@ function StyleController.start()
 	end
 
 	prepareAttackBridges()
-	HUD.init({ press = press, release = release, action = action })
+	local moveVector = Vector2.zero
+	local function setMove(x: number, y: number)
+		moveVector = Vector2.new(x, y)
+		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if not hum then return end
+		if x ~= 0 or y ~= 0 then
+			hum:Move(moveVector)
+		end
+	end
+	local function jump()
+		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if hum and hum.FloorMaterial ~= Enum.Material.Air then
+			hum.Jump = true
+		end
+	end
+	HUD.init({ press = press, release = release, action = action, move = setMove, jump = jump })
 	HUD.setQualityText(VFX.quality)
 	SelectionScreen.init(function()
 		send("Equip")
@@ -391,6 +408,14 @@ function StyleController.start()
 			HUD.charge(false)
 		end
 		HUD.update(state)
+		local char = player.Character
+		if char then
+			HUD.setEquipped(equipped)
+			HUD.setBlocking(char:GetAttribute("Blocking") == true)
+		end
+		if equipped then
+			HUD.setCombo(state.combo or 0)
+		end
 		SelectionScreen.equipped(equipped)
 	end)
 
@@ -417,6 +442,8 @@ function StyleController.start()
 			action("Panel")
 		elseif input.KeyCode == StyleConfig.Keys.Demo then
 			action("Demo")
+		elseif input.KeyCode == Enum.KeyCode.Space then
+			jump()
 		end
 	end)
 
