@@ -57,9 +57,11 @@ local function nearestPlayer(position: Vector3): (Player?, Model?, BasePart?)
 	return bestPlayer, bestCharacter, bestRoot
 end
 
-local function strike(model: Model)
+local function strike(model: Model, target: Model, targetRoot: BasePart)
 	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not root then return end
+	local facing = (targetRoot.Position - root.Position) * Vector3.new(1, 0, 1)
+	if facing.Magnitude > 0.01 then root.CFrame = CFrame.lookAt(root.Position, root.Position + facing.Unit) end
 	Remotes.get("Event"):FireAllClients("DummyAttack", model, { animation = "Pulse1" })
 
 	task.delay(0.22, function()
@@ -94,9 +96,9 @@ function TrainingDummyService.start()
 		while model.Parent do
 			local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if root then
-				local _, target = nearestPlayer(root.Position)
+				local _, target, targetRoot = nearestPlayer(root.Position)
 				if target and targetRoot then
-					strike(model)
+					strike(model, target, targetRoot)
 					task.wait(1.65)
 				else
 					-- socos no ar enquanto aguarda alguém chegar
