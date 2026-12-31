@@ -5,17 +5,26 @@
     "ReplicatedStorage": {
       "Shared": {
         "$path": "src/shared"
+      },
+      "GolpeExtensor": {
+        "$path": "src/extensor/GolpeExtensor"
       }
     },
     "ServerScriptService": {
       "Server": {
         "$path": "src/server"
+      },
+      "ExtensorServidor": {
+        "$path": "src/extensor/ExtensorServidor.server.lua"
       }
     },
     "StarterPlayer": {
       "StarterPlayerScripts": {
         "Client": {
           "$path": "src/client"
+        },
+        "ExtensorCliente": {
+          "$path": "src/extensor/ExtensorCliente.client.lua"
         }
       }
     }
