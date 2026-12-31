@@ -286,6 +286,8 @@ function CombatResolver.launch(target: Model, attacker: Model, direction: Vector
 	local root = rootOf(target)
 	if not humanoid or not root or humanoid.Health <= 0 then return 0 end
 	if CollectionService:HasTag(target, "PulsoDummy") then return 0 end
+	local trainingAttacker = target:GetAttribute("TrainingAttacker") == true
+	local trainingHome = if trainingAttacker then target:GetPivot() else nil
 	root.Anchored = false
 
 	direction = direction * Vector3.new(1, 0, 1)
@@ -368,7 +370,13 @@ function CombatResolver.launch(target: Model, attacker: Model, direction: Vector
 			humanoid.WalkSpeed = target:GetAttribute("VelOriginal") or savedSpeed
 			target:SetAttribute("VelOriginal", nil)
 		end
-		if opts.knockout then humanoid.Health = 0 end
+		if trainingAttacker and trainingHome then
+			target:PivotTo(trainingHome)
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.Anchored = true
+		elseif opts.knockout then
+			humanoid.Health = 0
+		end
 	end)
 	return total
 end
