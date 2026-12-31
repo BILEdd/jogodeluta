@@ -64,6 +64,7 @@ local function lancar(alvo, atacante, dir, jaSuspenso)
 		wallBounce = C.QuiqueParede,
 		wallUp = 18,
 		wallEvent = "Quique",
+		remote = evento,
 		suspended = true,
 		maxForce = 2000,
 	})
