@@ -1,6 +1,6 @@
 -- ReplicatedStorage > GolpeExtensor > Config (ModuleScript)
 return {
-	Teclas = { Enum.KeyCode.F, Enum.KeyCode.ButtonY },
+	Teclas = { Enum.KeyCode.E, Enum.KeyCode.ButtonY },
 
 	-- Tempos (segundos). "Combo" = usado logo depois de acertar outro golpe.
 	Preparo = 0.22,
