@@ -12,6 +12,7 @@ local Remotes = require(Shared.Remotes.PulsoRemotes)
 local DummyService = require(script.Parent.DummyService)
 
 local CombatResolver = {}
+local stunSerial: { [Model]: number } = {}
 
 local function rootOf(model: Model): BasePart?
 	local root = model:FindFirstChild("HumanoidRootPart")
@@ -32,6 +33,34 @@ local function modelFromPart(part: BasePart): Model?
 		model = if parent then parent:FindFirstAncestorOfClass("Model") else nil
 	end
 	return nil
+end
+
+local function applyStun(target: Model, humanoid: Humanoid, duration: number)
+	if duration <= 0 then return end
+	local untilTime = workspace:GetServerTimeNow() + duration
+	local previous = target:GetAttribute("StunUntil")
+	untilTime = math.max(if type(previous) == "number" then previous else 0, untilTime)
+	target:SetAttribute("StunUntil", untilTime)
+
+	if target:GetAttribute("CombatSavedWalkSpeed") == nil then
+		target:SetAttribute("CombatSavedWalkSpeed", humanoid.WalkSpeed)
+		target:SetAttribute("CombatSavedJumpPower", humanoid.JumpPower)
+	end
+	humanoid.WalkSpeed = 0
+	humanoid.JumpPower = 0
+
+	local serial = (stunSerial[target] or 0) + 1
+	stunSerial[target] = serial
+	task.delay(math.max(untilTime - workspace:GetServerTimeNow(), 0), function()
+		if stunSerial[target] ~= serial or not target.Parent or not humanoid.Parent then return end
+		if (target:GetAttribute("StunUntil") or 0) > workspace:GetServerTimeNow() then return end
+		local speed = target:GetAttribute("CombatSavedWalkSpeed")
+		local jump = target:GetAttribute("CombatSavedJumpPower")
+		if type(speed) == "number" then humanoid.WalkSpeed = speed end
+		if type(jump) == "number" then humanoid.JumpPower = jump end
+		target:SetAttribute("CombatSavedWalkSpeed", nil)
+		target:SetAttribute("CombatSavedJumpPower", nil)
+	end)
 end
 
 local function actorPlayer(actor: Model): Player?
@@ -210,11 +239,7 @@ function CombatResolver.applyHit(attacker: Model, target: Model, spec: { [string
 		target:SetAttribute("CombatLastHitAt", workspace:GetServerTimeNow())
 		target:SetAttribute("Blocking", false)
 		target:SetAttribute("CombatBlocking", false)
-		if spec.stun and spec.stun > 0 then
-			local untilTime = workspace:GetServerTimeNow() + spec.stun
-			local existing = target:GetAttribute("StunUntil")
-			target:SetAttribute("StunUntil", math.max(if type(existing) == "number" then existing else 0, untilTime))
-		end
+		if spec.stun and spec.stun > 0 then applyStun(target, humanoid, spec.stun) end
 		if spec.applyKnockback ~= false and not targetRoot.Anchored and knock.Magnitude > 0 then
 			targetRoot.AssemblyLinearVelocity += knock
 		end
