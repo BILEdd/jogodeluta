@@ -138,7 +138,7 @@ local function applyHit(player: Player, spec: { [string]: any }, actionName: str
 			if humanoid and humanoid.Health > 0 and targetRoot and targetRoot:IsA("BasePart") then
 				seen[target] = true
 				if CollectionService:HasTag(target, "PulsoDummy") then
-					DummyService.register(player, root, actionName, spec.radius or spec.range or 14)
+					DummyService.hit(player, spec.damage or 4, root.CFrame.LookVector * (spec.launch or 8) + Vector3.new(0, spec.lift or 0, 0))
 				elseif target:GetAttribute("CombatBlocking") == true and isBlockingFacing(targetRoot, root.Position) then
 					broadcast("Blocked", target, { source = character, action = actionName })
 				else
