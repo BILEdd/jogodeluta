@@ -2,7 +2,6 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local CAS = game:GetService("ContextActionService")
 local TweenService = game:GetService("TweenService")
 
 local mod = ReplicatedStorage:WaitForChild("GolpeExtensor")
@@ -153,8 +152,16 @@ local function pedir(_, estado)
 	end
 	return Enum.ContextActionResult.Sink
 end
-CAS:BindAction("Extensor", pedir, true, table.unpack(C.Teclas))
-CAS:SetTitle("Extensor", "SOCO")
+-- Ponte local: o HUD dispara Begin/End para reutilizar a mesma carga e animação.
+local playerGui = eu:WaitForChild("PlayerGui")
+local oldBridge = playerGui:FindFirstChild("ExtensorHUDInput")
+if oldBridge then oldBridge:Destroy() end
+local hudInput = Instance.new("BindableEvent")
+hudInput.Name = "ExtensorHUDInput"
+hudInput.Parent = playerGui
+hudInput.Event:Connect(function(estado)
+	pedir("HUD", estado)
+end)
 
 evento.OnClientEvent:Connect(function(acao, x, y, z)
 	if acao == "Inicio" then

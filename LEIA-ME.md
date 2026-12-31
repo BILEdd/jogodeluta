@@ -1,19 +1,25 @@
-# Combo Extender — pacote organizado para Rojo
+# Soco Extensor integrado ao HUD
 
-Este pacote foi organizado para ser extraído diretamente na raiz do repositório `jogodeluta`.
-
-## O que foi preservado
-
-Os cinco arquivos Luau/Lua vindos de `Extensor_codigo.zip` foram copiados sem qualquer
-edição de conteúdo. O arquivo original `Extensor.rbxmx` também foi mantido byte por byte.
+Este pacote adiciona o ataque **Soco Extensor** ao projeto `jogodeluta` e inclui os caminhos Rojo necessários. Os arquivos de animação procedural e efeitos do pacote original foram mantidos.
 
 ## Instalação
 
-1. Faça uma cópia de segurança do seu `default.project.json`.
-2. Extraia este ZIP diretamente na raiz do repositório.
-3. O `default.project.json` incluído registra os novos caminhos do Extensor no Rojo.
-4. Pare e inicie novamente `rojo serve` para carregar a configuração atualizada.
-5. Reconecte o plugin Rojo no Roblox Studio e teste em Play.
+1. Extraia este ZIP diretamente na raiz do repositório `jogodeluta`.
+2. Atualize o repositório para receber a integração da hotbar já enviada à branch `ui/hud-reference-layout`:
+
+   ```bash
+   git pull origin ui/hud-reference-layout
+   ```
+
+3. Pare e inicie novamente `rojo serve`.
+4. Reconecte o plugin Rojo no Roblox Studio e teste em Play.
+
+## Controles
+
+- **V**: segure para carregar o Soco Extensor e solte para disparar.
+- **Y**: mesmo ataque no controle.
+- **HUD / celular**: segure o slot **V — Soco Extensor** e solte para disparar.
+- **F continua sendo Defesa**; não há mais conflito entre as duas ações.
 
 ## Caminhos Rojo
 
@@ -21,14 +27,14 @@ edição de conteúdo. O arquivo original `Extensor.rbxmx` também foi mantido b
 - `src/extensor/ExtensorServidor.server.lua` -> `ServerScriptService/ExtensorServidor`
 - `src/extensor/ExtensorCliente.client.lua` -> `StarterPlayer/StarterPlayerScripts/ExtensorCliente`
 
-## Atenção
+## O que a integração faz
 
-O projeto também contém o arquivo `Extensor.rbxmx` original como cópia de instalação manual.
-Para esta instalação via Rojo, não é necessário inserir esse modelo manualmente no Studio,
-pois os mesmos objetos são mapeados pelo `default.project.json`.
+- Coloca o Soco Extensor na terceira vaga da hotbar.
+- Liga o botão do HUD ao mesmo fluxo de segurar/soltar usado pelo ataque.
+- Mostra o cooldown de 6 segundos no slot.
+- Mantém a barra própria de carga do golpe.
+- Deixa o botão de toque do HUD como único botão mobile para esse ataque.
 
-Leia `LEIA-ME_EXTENSOR_ORIGINAL.md` para ver a documentação original de controles,
-fases e balanceamento.
+O `default.project.json` incluído já mapeia a pasta do Extensor. O `Extensor.rbxmx` original também está incluído como cópia manual; não é necessário inseri-lo no Studio quando estiver usando Rojo.
 
-Este pacote não altera a lógica de combate existente nem adapta o Extensor ao combo atual.
-Ele apenas organiza os arquivos fornecidos e registra seus caminhos no projeto Rojo.
+O README original recebido foi preservado em `LEIA-ME_EXTENSOR_ORIGINAL.md`.
