@@ -6,6 +6,8 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+local CombatResolver = require(ServerScriptService:WaitForChild("Server"):WaitForChild("Services"):WaitForChild("CombatResolver"))
 
 local mod = ReplicatedStorage:WaitForChild("GolpeCounter")
 local C = require(mod.Config)
@@ -80,61 +82,20 @@ local function liberarTudo(lista)
 end
 
 local function arremessar(alvo, defensor, dir, nocaute)
-	local hum, raiz = vivo(alvo)
-	if not hum then return end
-	local seq = (alvo:GetAttribute("ExtensorSeq") or 0) + 1
-	alvo:SetAttribute("ExtensorSeq", seq)
-	alvo:SetAttribute("ContraSeq", seq)
-	alvo:SetAttribute("Atordoado", true)
-	local npc = Players:GetPlayerFromCharacter(alvo) == nil
-	if npc then
-		alvo:SetAttribute("VelOriginal", hum.WalkSpeed)
-		hum.WalkSpeed = 0
-	end
-	local alt = hum.RigType == Enum.HumanoidRigType.R6 and 3 or hum.HipHeight + raiz.Size.Y / 2
-	local att = Instance.new("Attachment")
-	att.Name, att.Parent = "ExtAtt", raiz
-	local lv = Instance.new("LinearVelocity")
-	lv.Name, lv.Attachment0 = "ExtVel", att
-	lv.RelativeTo, lv.MaxForce = Enum.ActuatorRelativeTo.World, raiz.AssemblyMass * 3000
-	lv.VectorVelocity = dir * C.LancarFrente + Vector3.yAxis * C.LancarCima
-	lv.Parent = raiz
-	local function meu() return alvo:GetAttribute("ExtensorSeq") == seq and lv.Parent ~= nil end
-	local params = filtro(alvo, defensor, workspace:FindFirstChild("VFX_Contra"))
-
-	task.spawn(function()
-		local vel, t0 = lv.VectorVelocity, os.clock()
-		while meu() and os.clock() - t0 < 0.7 do
-			local dt = RunService.Heartbeat:Wait()
-			vel -= Vector3.new(0, 75 * dt, 0)
-			local h = Vector3.new(vel.X, 0, vel.Z)
-			local hit = h.Magnitude > 4 and workspace:Raycast(raiz.Position, h.Unit * 3.5, params)
-			if hit and math.abs(hit.Normal.Y) < 0.5 then
-				vel = Vector3.new(0, vel.Y, 0)
-				evento:FireAllClients("Parede", hit.Position, hit.Normal)
-			end
-			lv.VectorVelocity = vel
-			if vel.Y < 0 and workspace:Raycast(raiz.Position, Vector3.new(0, -alt - 0.8, 0), params) then break end
-		end
-		if meu() then
-			evento:FireAllClients("Queda", alvo)
-			local t1 = os.clock()
-			while meu() and os.clock() - t1 < 0.9 do -- derrapa e fica caído
-				local k = math.max(1 - (os.clock() - t1) / 0.35, 0)
-				lv.VectorVelocity = dir * 16 * k + Vector3.new(0, -12, 0)
-				RunService.Heartbeat:Wait()
-			end
-		end
-		if alvo:GetAttribute("ExtensorSeq") ~= seq then return end -- outro golpe assumiu
-		lv:Destroy()
-		att:Destroy()
-		alvo:SetAttribute("Atordoado", nil)
-		if npc then
-			hum.WalkSpeed = alvo:GetAttribute("VelOriginal") or 16
-			alvo:SetAttribute("VelOriginal", nil)
-		end
-		if nocaute then hum.Health = 0 end
-	end)
+	return CombatResolver.launch(alvo, defensor, dir, {
+		forwardSpeed = C.LancarFrente,
+		upSpeed = C.LancarCima,
+		duration = 0.7,
+		gravity = 75,
+		wallBounce = 22,
+		wallUp = 14,
+		wallEvent = "Parede",
+		landEvent = "Queda",
+		hoverDuration = 0.9,
+		hoverForward = 16,
+		hoverY = -12,
+		knockout = nocaute,
+	})
 end
 
 local function contraAtacar(plr, def, atk, especial, lista)
@@ -164,8 +125,10 @@ local function contraAtacar(plr, def, atk, especial, lista)
 
 	if not esperar(T.impacto) or not vivo(atk) then return end
 	local dano = C.Dano * (especial and C.BonusGolpeEspecial or 1)
-	local nocaute = ah.Health - dano <= 0
-	ah.Health = nocaute and 1 or ah.Health - dano
+	local _, nocaute = CombatResolver.applyHit(def, atk, {
+		damage = dano, kind = "Counter", nonlethal = true, ignoreForceField = true,
+		ignoreBlock = true, checkCounter = false, applyKnockback = false,
+	})
 	if not esperar(T.hitstop) then return end
 	liberar(atk, lista[atk])
 	lista[atk] = nil
