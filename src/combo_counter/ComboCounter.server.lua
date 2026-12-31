@@ -210,8 +210,9 @@ evento.OnServerEvent:Connect(function(plr, acao)
 			if posturas[plr] ~= p then return end
 			for _, h in workspace:GetDescendants() do
 				if h:IsA("Humanoid") and h.Parent ~= char and not Players:GetPlayerFromCharacter(h.Parent) then
-					local r = h.Parent:FindFirstChild("HumanoidRootPart")
-					if r and not r.Anchored and (r.Position - raiz.Position).Magnitude <= 9 and tentar(h.Parent, char) then return end
+					local alvoDummy = h.Parent
+					local r = alvoDummy and alvoDummy:FindFirstChild("HumanoidRootPart")
+					if r and alvoDummy:IsA("Model") and (r.Position - raiz.Position).Magnitude <= 9 and tentar(alvoDummy, char) then return end
 				end
 			end
 		end)

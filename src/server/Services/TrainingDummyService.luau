@@ -1,42 +1,50 @@
 --!strict
--- NPC de treino: fica no ponto, executa golpes no ar e ataca jogadores próximos.
+-- NPC de treino: mesmo padrao de Dummy/Player, ataca pelo CombatCore.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local StyleConfig = require(Shared.Config.StyleConfig)
 local Remotes = require(Shared.Remotes.PulsoRemotes)
-local CombatResolver = require(script.Parent.CombatResolver)
 local CombatCore = require(Shared.Combat.CombatCore)
-local CombatDummy = require(Shared.Combat.CombatDummy)
+local CombatDamage = require(Shared.Combat.CombatDamage)
+local CombatFighter = require(Shared.Combat.CombatFighter)
 
 local TrainingDummyService = {}
 local started = false
 
 local function createModel(): Model
 	local description = Instance.new("HumanoidDescription")
-	local skin = Color3.fromRGB(120, 72, 72)
+	local skin = Color3.fromRGB(132, 96, 84)
 	description.HeadColor = skin
 	description.LeftArmColor = skin
 	description.RightArmColor = skin
-	description.TorsoColor = Color3.fromRGB(65, 35, 42)
-	description.LeftLegColor = Color3.fromRGB(42, 30, 38)
-	description.RightLegColor = Color3.fromRGB(42, 30, 38)
+	description.TorsoColor = Color3.fromRGB(78, 52, 46)
+	description.LeftLegColor = Color3.fromRGB(52, 40, 38)
+	description.RightLegColor = Color3.fromRGB(52, 40, 38)
 	local model = Players:CreateHumanoidModelFromDescriptionAsync(description, Enum.HumanoidRigType.R15)
 	model.Name = "PulsoAstralAtacante"
 	model:SetAttribute("TrainingAttacker", true)
 	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
-	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	humanoid.WalkSpeed = 0
 	humanoid.JumpPower = 0
-	humanoid.AutoRotate = false
-	CombatDummy.apply(model)
+	CombatFighter.applyDummy(model)
 	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
 	model:PivotTo(CFrame.lookAt(
 		StyleConfig.Arena.Origin + Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 3),
 		StyleConfig.Arena.Origin + Vector3.new(0, 3, 14)
 	))
 	model.Parent = workspace
+	CombatFighter.rememberHome(model)
+	humanoid.HealthChanged:Connect(function(health)
+		if health < humanoid.MaxHealth then
+			task.delay(3, function()
+				if model.Parent and humanoid.Health < humanoid.MaxHealth then
+					CombatFighter.restoreDummy(model)
+				end
+			end)
+		end
+	end)
 	return model
 end
 
@@ -68,16 +76,9 @@ local function strike(model: Model, target: Model, targetRoot: BasePart)
 	task.delay(0.22, function()
 		if not model.Parent or not root.Parent then return end
 		CombatCore.beginAttack(model, "NPC")
-		CombatCore.activate(model, {
-			range = 8, width = 5, height = 5,
-			damage = 8, stun = 0.35, knockback = 12, lift = 3, kind = "NPC",
-		}, {
+		CombatCore.activate(model, CombatDamage.attackSpec("NPC"), {
 			playersOnly = true,
 			maxTargets = 1,
-			maxDistance = 9,
-			maxVertical = 6,
-			direction = root.CFrame.LookVector,
-			minDot = 0.45,
 			lineOfSight = true,
 		})
 	end)
@@ -96,7 +97,6 @@ function TrainingDummyService.start()
 					strike(model, target, targetRoot)
 					task.wait(1.65)
 				else
-					-- socos no ar enquanto aguarda alguém chegar
 					Remotes.get("Event"):FireAllClients("DummyAttack", model, { animation = "Pulse1" })
 					task.wait(1.1)
 				end

@@ -64,9 +64,9 @@ local function sequence(color: Color3): ColorSequence
 	return ColorSequence.new(C.Branco, color)
 end
 
-local function emitter(parent: Instance, color: Color3, size: number, life: number, speed: number): ParticleEmitter
+local function emitter(parent: Instance, color: Color3, size: number, life: number, speed: number, texture: string?): ParticleEmitter
 	local e = Instance.new("ParticleEmitter")
-	e.Texture = EffectsConfig.Textures.Spark
+	e.Texture = texture or EffectsConfig.Textures.Spark
 	e.Color = sequence(color)
 	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size), NumberSequenceKeypoint.new(1, 0) })
 	e.Transparency = NumberSequence.new(0.1, 1)
@@ -74,9 +74,26 @@ local function emitter(parent: Instance, color: Color3, size: number, life: numb
 	e.Speed = NumberRange.new(speed * 0.4, speed)
 	e.SpreadAngle = Vector2.new(180, 180)
 	e.LightEmission = 1
+	e.LightInfluence = 0
+	e.ZOffset = 1.4
 	e.Drag = 3
 	e.Rate = 0
+	e.Rotation = NumberRange.new(0, 359)
 	e.Parent = parent
+	return e
+end
+
+local function dustEmitter(parent: Instance, color: Color3, size: number): ParticleEmitter
+	local e = emitter(parent, color, size, 0.55, 10, EffectsConfig.Textures.Smoke)
+	e.LightEmission = 0
+	e.LightInfluence = 0.6
+	e.Drag = 6
+	e.Acceleration = Vector3.new(0, 4, 0)
+	e.SpreadAngle = Vector2.new(50, 50)
+	e.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.35),
+		NumberSequenceKeypoint.new(1, 1),
+	})
 	return e
 end
 
@@ -236,13 +253,17 @@ function VFX.swing(character: Model, combo: number)
 	end
 	local dir = root.CFrame.LookVector
 	local side = if combo == 2 then 0.7 elseif combo == 4 then 0 else -0.7
-	local at = root.Position + dir * 3 + root.CFrame.RightVector * side + Vector3.new(0, 0.8, 0)
-	local cf = CFrame.lookAt(at, at + dir) * CFrame.Angles(math.rad(90), 0, 0)
+	local limbName = if combo == 4 then "RightFoot" elseif combo == 2 then "RightHand" else "LeftHand"
+	local limb = character:FindFirstChild(limbName)
+	local origin = if limb and limb:IsA("BasePart") then limb.Position else root.Position + dir * 2
+	local at = origin + dir * 1.4 + root.CFrame.RightVector * side * 0.2
+	local holder = neon(Vector3.one * 0.1, CFrame.new(at), C.Poeira, 1)
+	dustEmitter(holder, C.Poeira, 0.7):Emit(math.ceil(6 * q().particles))
+	emitter(holder, C.Faisca, 0.18, 0.18, 12):Emit(math.ceil(5 * q().particles))
+	Debris:AddItem(holder, 0.7)
 	if combo == 4 then
-		VFX.ring(CFrame.new(root.Position), 2, 8, 0.3, C.Violeta, 0.35)
-		return
+		VFX.ring(CFrame.new(root.Position - Vector3.new(0, 2.5, 0)), 1.4, 5.5, 0.22, C.Poeira, 0.18)
 	end
-	VFX.ring(cf, 0.2, 1.3 + combo * 0.2, 0.18, if combo == 2 then C.Violeta else C.Ciano, 0.14)
 end
 
 local function dmgNumber(position: Vector3, text: string, color: Color3, size: number)
@@ -264,43 +285,40 @@ local function dmgNumber(position: Vector3, text: string, color: Color3, size: n
 	Debris:AddItem(holder, 0.7)
 end
 
--- faíscas, número de dano e, nos golpes fortes, onda de choque
+-- impacto em camadas: flash curto, faisca, poeira e numero de dano
 function VFX.hit(position: Vector3, kind: string, damage: number, blocked: boolean)
 	if blocked then
-		VFX.burst(position, C.Branco, 14, 0.35, 16)
+		VFX.burst(position, C.Branco, 10, 0.28, 12)
 		dmgNumber(position, `DEFENDIDO {damage}`, C.Branco, 16)
 		return
 	end
 	if kind == "Flash" then
-		-- clarão negro: estilhaços escuros com contorno vermelho
 		VFX.impactFrame(position)
-		for i = 1, math.ceil(22 * q().particles) do
-			local dir = Random.new():NextUnitVector()
-			local from = position
-			for step = 1, 3 do
-				local to = from + (dir + Random.new():NextUnitVector() * 0.8) * (1.4 + step * 0.5)
-				local mid, length = (from + to) / 2, (to - from).Magnitude
-				local width = 0.34 / step
-				local bolt = neon(Vector3.new(width, width, length), CFrame.lookAt(mid, to),
-					if i % 3 == 0 then C.Vermelho else C.Preto)
-				if i % 3 ~= 0 then
-					bolt.Material = Enum.Material.SmoothPlastic
-				end
-				TweenService:Create(bolt, TweenInfo.new(0.45, Enum.EasingStyle.Quint, Enum.EasingDirection.In), { Transparency = 1 }):Play()
-				Debris:AddItem(bolt, 0.5)
-				from = to
-			end
-		end
-		VFX.shockwave(position, 16, 0.5, C.Vermelho)
+		VFX.burst(position, C.Vermelho, 18, 0.55, 20)
+		VFX.shockwave(position, 12, 0.35, C.Vermelho)
 		dmgNumber(position, `FENDA NEGRA! {damage}`, C.Vermelho, 30)
 		return
 	end
-	local heavy = kind == "Pulse4" or kind == "Echo" or kind == "Upper"
-	VFX.burst(position, C.Ciano, if heavy then 30 else 14, if heavy then 0.8 else 0.45, if heavy then 24 else 14)
-	VFX.scribbles(position, C.Violeta, if heavy then 12 else 5, if heavy then 4 else 2.2)
-	VFX.ring(CFrame.new(position) * CFrame.Angles(math.rad(90), 0, 0), 0.3, if heavy then 6 else 2.6, 0.25, C.Branco, 0.2)
+	local heavy = kind == "Pulse4" or kind == "Echo" or kind == "Upper" or kind == "Ender" or kind == "Extender" or kind == "Counter" or kind == "Starter"
+	local holder = neon(Vector3.one * 0.12, CFrame.new(position), C.Faisca, 1)
+	local flash = emitter(holder, C.Branco, if heavy then 1.6 else 0.9, 0.08, 2)
+	flash.LightEmission = 1
+	flash:Emit(1)
+	emitter(holder, C.Faisca, if heavy then 0.32 else 0.2, 0.22, if heavy then 22 else 14):Emit(math.ceil((if heavy then 16 else 8) * q().particles))
+	task.delay(0.04, function()
+		if holder.Parent then
+			dustEmitter(holder, C.Poeira, if heavy then 1.3 else 0.8):Emit(math.ceil((if heavy then 10 else 5) * q().particles))
+		end
+	end)
+	local light = Instance.new("PointLight")
+	light.Color = if heavy then C.Ambar else C.Faisca
+	light.Brightness = if heavy then 6 else 3
+	light.Range = if heavy then 12 else 8
+	light.Parent = holder
+	TweenService:Create(light, TweenInfo.new(0.28), { Brightness = 0 }):Play()
+	Debris:AddItem(holder, 0.9)
+	VFX.ring(CFrame.new(position) * CFrame.Angles(math.rad(90), 0, 0), 0.25, if heavy then 4.2 else 2.1, 0.18, C.Poeira, 0.12)
 	if heavy then
-		VFX.shockwave(position, 7, 0.35, C.Violeta)
 		VFX.impactFrame(position)
 	end
 	dmgNumber(position, tostring(damage), if heavy then C.Ouro else C.Branco, if heavy then 24 else 18)

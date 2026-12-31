@@ -10,6 +10,7 @@ local AnimationData = require(Shared.Config.AnimationData)
 local Remotes = require(Shared.Remotes.PulsoRemotes)
 local StyleService = require(script.Parent.StyleService)
 local CombatService = require(script.Parent.Parent.Combat.CombatService)
+local CombatFighter = require(Shared.Combat.CombatFighter)
 
 type State = {
 	energy: number,
@@ -278,8 +279,10 @@ local function watch(player: Player)
 		character:GetAttributeChangedSignal("StunUntil"):Connect(function()
 			interrupt(player, character)
 		end)
+		CombatFighter.applyPlayer(character)
 		local humanoid = character:WaitForChild("Humanoid", 10)
 		if humanoid and humanoid:IsA("Humanoid") then
+			CombatFighter.applyPlayer(character)
 			humanoid.Died:Connect(function()
 				cancel(s)
 				StyleService.unequip(player)

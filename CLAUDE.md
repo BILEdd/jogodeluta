@@ -31,8 +31,11 @@ Exemplo com o nome `Nova` na tecla V. Faça **todos** os passos:
 - Valores ajustáveis ficam em `src/shared/Config/`.
 - Não criar um segundo serviço, controlador ou HUD para a mesma coisa: edite o que já existe.
 
-## Estado atual (30/12/2026)
+## Estado atual (31/12/2026)
 - **Em uso:** `AbilityService` + `Combat/CombatService` (servidor), `StyleController` + `UI/HUD` (cliente).
+- **Combate único:** `src/shared/Combat/CombatCore.luau` (hitbox, alvo, dano, stun, knockback, lançamento).
+  Dano e alcance em `CombatDamage.luau`. Player e Dummy usam `CombatFighter.luau`.
+- Os quatro especiais (`src/combo_*`) continuam com a própria sequência, mas acertam pelo mesmo núcleo.
 - **Não usados pelo jogo, não editar esperando efeito:** `Services/CombatService`, `UI/CombatHUD`,
   `Config/CombatConfig`, `Config/CombatAnimationData`. `docs/COMBAT_REBUILD.md` descreve esse código parado.
 - Atualize esta seção quando isso mudar.

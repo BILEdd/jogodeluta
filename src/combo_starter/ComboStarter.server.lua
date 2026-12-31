@@ -2,7 +2,6 @@
 -- Insira este modelo em ServerScriptService e aperte Play.
 -- H / R1 (controle) / botão AGARRAR. Ajustes em GolpeAgarrao > Config e Sequencia.
 local Players = game:GetService("Players")
-local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -164,21 +163,7 @@ local function executar(plr, char, dir, combo, lista)
 		return true
 	end
 
-	-- O dummy defensor é estático: recebe o dano agregado, sem ser reposicionado.
-	if CollectionService:HasTag(alvo, "PulsoDummy") then
-		local escalaDummy = combo and C.EscalaExtender or C.EscalaStarter
-		local danoTotal = (CombatDamage.get("Starter").damage or C.DanoArremesso)
-		for _, golpe in S.golpes do danoTotal += (CombatDamage.get("StarterHit").damage or golpe.dano) end
-		CombatResolver.applyHit(char, alvo, {
-			damage = danoTotal * escalaDummy, kind = "Starter",
-			knockback = 5, lift = 1, checkCounter = false,
-		})
-		liberar(char, lista[char])
-		lista[char] = nil
-		return true
-	end
-
-	-- 2. AGARRÃO
+	-- 2. AGARRÃO: Player e Dummy entram na mesma sequência.
 	if contraAtacado(char, alvo) then return end
 	if CombatResolver.isBlockedByGuard(char, alvo) then
 		CombatResolver.reportBlocked(char, alvo, "Starter")

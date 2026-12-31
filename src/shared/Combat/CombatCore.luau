@@ -9,10 +9,14 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared.Remotes.PulsoRemotes)
+local CombatDamage = require(Shared.Combat.CombatDamage)
+local CombatFighter = require(Shared.Combat.CombatFighter)
 
 local CombatCore = {}
 CombatCore._seq = 0
 CombatCore._stunSerial = {}
+CombatCore._claims = {} :: { [Model]: { id: number, hits: { [string]: boolean } } }
+CombatCore._dummyReturn = {} :: { [Model]: number }
 
 local function now(): number
 	return workspace:GetServerTimeNow()
@@ -28,7 +32,7 @@ function CombatCore.humanoidOf(model: Model): Humanoid?
 end
 
 function CombatCore.isDummy(model: Model): boolean
-	return CollectionService:HasTag(model, "PulsoDummy")
+	return CombatFighter.isDummy(model) or CollectionService:HasTag(model, "PulsoDummy")
 end
 
 function CombatCore.modelFromPart(part: BasePart): Model?
@@ -41,6 +45,24 @@ function CombatCore.modelFromPart(part: BasePart): Model?
 		model = if parent then parent:FindFirstAncestorOfClass("Model") else nil
 	end
 	return nil
+end
+
+local function combatants(): { Instance }
+	local list: { Instance } = {}
+	for _, player in Players:GetPlayers() do
+		if player.Character then
+			table.insert(list, player.Character)
+		end
+	end
+	for _, dummy in CollectionService:GetTagged("PulsoDummy") do
+		table.insert(list, dummy)
+	end
+	return list
+end
+
+local function lookFlat(root: BasePart): Vector3
+	local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
+	return if look.Magnitude > 0.01 then look.Unit else Vector3.new(0, 0, -1)
 end
 
 -- ============ Alvo ============
@@ -57,7 +79,7 @@ function CombatCore.validTarget(attacker: Model, target: Model, opts: { [string]
 	if not opts.ignoreForceField and target:FindFirstChildOfClass("ForceField") then
 		return false
 	end
-	if opts.rejectAnchored and targetRoot.Anchored then
+	if opts.rejectAnchored and targetRoot.Anchored and not CombatCore.isDummy(target) then
 		return false
 	end
 
@@ -95,13 +117,17 @@ function CombatCore.validTarget(attacker: Model, target: Model, opts: { [string]
 	if opts.lineOfSight then
 		local params = RaycastParams.new()
 		params.FilterType = Enum.RaycastFilterType.Exclude
-		local exclude: { Instance } = { attacker, target }
+		local exclude: { Instance } = combatants()
+		table.insert(exclude, attacker)
+		table.insert(exclude, target)
 		for _, item in opts.excludeInstances or {} do
 			table.insert(exclude, item)
 		end
 		params.FilterDescendantsInstances = exclude
 		params.RespectCanCollide = true
-		local hit = workspace:Raycast(attackerRoot.Position, targetRoot.Position - attackerRoot.Position, params)
+		local origin = opts.losOrigin or attackerRoot.Position
+		local goal = targetRoot.Position
+		local hit = workspace:Raycast(origin, goal - origin, params)
 		if hit then
 			return false
 		end
@@ -114,8 +140,7 @@ function CombatCore.validTarget(attacker: Model, target: Model, opts: { [string]
 end
 
 -- ============ Hitboxes centralizadas ============
-function CombatCore.queryBox(attacker: Model, boxCFrame: CFrame, boxSize: Vector3, opts: { [string]: any }?): { Model }
-	opts = opts or {}
+local function overlapParams(attacker: Model, opts: { [string]: any }): OverlapParams
 	local params = OverlapParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	local exclude: { Instance } = { attacker }
@@ -123,10 +148,13 @@ function CombatCore.queryBox(attacker: Model, boxCFrame: CFrame, boxSize: Vector
 		table.insert(exclude, item)
 	end
 	params.FilterDescendantsInstances = exclude
+	return params
+end
 
+local function collectTargets(attacker: Model, parts: { BasePart }, origin: Vector3, opts: { [string]: any }): { Model }
 	local seen: { [Model]: boolean } = {}
 	local found: { Model } = {}
-	for _, part in workspace:GetPartBoundsInBox(boxCFrame, boxSize, params) do
+	for _, part in parts do
 		local target = CombatCore.modelFromPart(part)
 		if target and not seen[target] then
 			seen[target] = true
@@ -135,7 +163,6 @@ function CombatCore.queryBox(attacker: Model, boxCFrame: CFrame, boxSize: Vector
 			end
 		end
 	end
-	local origin = boxCFrame.Position
 	table.sort(found, function(a, b)
 		local ar, br = CombatCore.rootOf(a), CombatCore.rootOf(b)
 		return ar ~= nil and br ~= nil and (ar.Position - origin).Magnitude < (br.Position - origin).Magnitude
@@ -149,38 +176,16 @@ function CombatCore.queryBox(attacker: Model, boxCFrame: CFrame, boxSize: Vector
 	return found
 end
 
+function CombatCore.queryBox(attacker: Model, boxCFrame: CFrame, boxSize: Vector3, opts: { [string]: any }?): { Model }
+	opts = opts or {}
+	local parts = workspace:GetPartBoundsInBox(boxCFrame, boxSize, overlapParams(attacker, opts))
+	return collectTargets(attacker, parts, boxCFrame.Position, opts)
+end
+
 function CombatCore.queryRadius(attacker: Model, origin: Vector3, radius: number, opts: { [string]: any }?): { Model }
 	opts = opts or {}
-	local params = OverlapParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	local exclude: { Instance } = { attacker }
-	for _, item in opts.excludeInstances or {} do
-		table.insert(exclude, item)
-	end
-	params.FilterDescendantsInstances = exclude
-
-	local seen: { [Model]: boolean } = {}
-	local found: { Model } = {}
-	for _, part in workspace:GetPartBoundsInRadius(origin, radius, params) do
-		local target = CombatCore.modelFromPart(part)
-		if target and not seen[target] then
-			seen[target] = true
-			if CombatCore.validTarget(attacker, target, opts) then
-				table.insert(found, target)
-			end
-		end
-	end
-	table.sort(found, function(a, b)
-		local ar, br = CombatCore.rootOf(a), CombatCore.rootOf(b)
-		return ar ~= nil and br ~= nil and (ar.Position - origin).Magnitude < (br.Position - origin).Magnitude
-	end)
-	local maxTargets = opts.maxTargets
-	if type(maxTargets) == "number" and #found > maxTargets then
-		for i = #found, maxTargets + 1, -1 do
-			table.remove(found, i)
-		end
-	end
-	return found
+	local parts = workspace:GetPartBoundsInRadius(origin, radius, overlapParams(attacker, opts))
+	return collectTargets(attacker, parts, origin, opts)
 end
 
 function CombatCore.findBestTarget(attacker: Model, origin: Vector3, radius: number, direction: Vector3, minDot: number, opts: { [string]: any }?): Model?
@@ -198,10 +203,44 @@ function CombatCore.frontBox(attacker: Model, range: number, width: number, heig
 	if not root then
 		return CFrame.new(), Vector3.new(width, height, range)
 	end
-	local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
-	look = if look.Magnitude > 0.01 then look.Unit else Vector3.new(0, 0, -1)
-	local center = root.Position + look * (range * 0.5 + 0.6) + Vector3.new(0, yOffset or 0, 0)
+	local look = lookFlat(root)
+	local center = root.Position + look * (range * 0.5) + Vector3.new(0, yOffset or 0, 0)
 	return CFrame.lookAt(center, center + look), Vector3.new(width, height, range)
+end
+
+-- Hitbox no membro que anima o golpe, ainda limitada pelo alcance do root.
+function CombatCore.limbBox(attacker: Model, limbName: string?, range: number, width: number, height: number, yOffset: number?): (CFrame, Vector3)
+	local root = CombatCore.rootOf(attacker)
+	if not root then
+		return CFrame.new(), Vector3.new(width, height, range)
+	end
+	local look = lookFlat(root)
+	local limb = if limbName then attacker:FindFirstChild(limbName) else nil
+	local origin = if limb and limb:IsA("BasePart") then limb.Position else root.Position
+	local depth = math.max(3.2, range * 0.72)
+	local center = origin + look * (depth * 0.45) + Vector3.new(0, yOffset or 0, 0)
+	return CFrame.lookAt(center, center + look), Vector3.new(width, height, depth)
+end
+
+function CombatCore.fillSpec(spec: { [string]: any }): { [string]: any }
+	local kind = spec.kind or spec.action
+	if type(kind) ~= "string" then
+		return spec
+	end
+	local info = CombatDamage.get(kind)
+	if spec.damage == nil and info.damage then spec.damage = info.damage end
+	if spec.stun == nil and info.stun then spec.stun = info.stun end
+	if spec.knockback == nil and info.knockback then spec.knockback = info.knockback end
+	if spec.lift == nil and info.lift then spec.lift = info.lift end
+	if spec.range == nil and info.range then spec.range = info.range end
+	if spec.width == nil and info.width then spec.width = info.width end
+	if spec.height == nil and info.height then spec.height = info.height end
+	if spec.cone == nil and info.cone then spec.cone = info.cone end
+	if spec.limb == nil and info.limb then spec.limb = info.limb end
+	if spec.y == nil and info.y then spec.y = info.y end
+	if spec.breakBlock == nil then spec.breakBlock = info.breaksBlock == true end
+	if spec.blockFactor == nil then spec.blockFactor = CombatDamage.BlockFactor end
+	return spec
 end
 
 -- Ativa uma hitbox e aplica os acertos de um golpe. Retorna os alvos acertados.
@@ -211,12 +250,25 @@ function CombatCore.activate(attacker: Model, spec: { [string]: any }, opts: { [
 		return {}
 	end
 	opts = opts or {}
+	spec = CombatCore.fillSpec(table.clone(spec))
 	local targets: { Model } = {}
+	local box: CFrame
 	if spec.radius then
 		targets = CombatCore.queryRadius(attacker, root.Position, spec.radius, opts)
 	else
 		local range = spec.range or 5
-		local box, size = CombatCore.frontBox(attacker, range, spec.width or 4.5, spec.height or 4.5, spec.y or 0)
+		local size: Vector3
+		if spec.limb then
+			box, size = CombatCore.limbBox(attacker, spec.limb, range, spec.width or 4.5, spec.height or 5.4, spec.y or 0)
+		else
+			box, size = CombatCore.frontBox(attacker, range, spec.width or 4.5, spec.height or 5.4, spec.y or 0)
+		end
+		opts.losOrigin = box.Position
+		opts.maxDistance = opts.maxDistance or (range + 2.5)
+		opts.maxVertical = opts.maxVertical or 6
+		opts.direction = opts.direction or lookFlat(root)
+		opts.minDot = opts.minDot or spec.cone or 0
+		opts.lineOfSight = if opts.lineOfSight == nil then true else opts.lineOfSight
 		targets = CombatCore.queryBox(attacker, box, size, opts)
 	end
 	local hits: { Model } = {}
@@ -230,23 +282,34 @@ function CombatCore.activate(attacker: Model, spec: { [string]: any }, opts: { [
 end
 
 -- ============ Acerto unico por golpe ============
-local function claimKey(attacker: Model, kind: string): string
+function CombatCore.beginAttack(attacker: Model, kind: string)
+	CombatCore._seq += 1
+	attacker:SetAttribute("CombatHitId", CombatCore._seq)
+	attacker:SetAttribute("CombatHitKind", kind)
+	CombatCore._claims[attacker] = { id = CombatCore._seq, hits = {} }
+end
+
+local function claimBag(attacker: Model): { id: number, hits: { [string]: boolean } }
 	local id = attacker:GetAttribute("CombatHitId")
 	if type(id) ~= "number" then
-		CombatCore._seq += 1
-		id = CombatCore._seq
-		attacker:SetAttribute("CombatHitId", id)
+		CombatCore.beginAttack(attacker, tostring(attacker:GetAttribute("CombatHitKind") or "Attack"))
+		id = attacker:GetAttribute("CombatHitId")
 	end
-	return tostring(id) .. ":" .. kind
+	local bag = CombatCore._claims[attacker]
+	if not bag or bag.id ~= id then
+		bag = { id = id :: number, hits = {} }
+		CombatCore._claims[attacker] = bag
+	end
+	return bag
 end
 
 function CombatCore.claimStep(attacker: Model, target: Model, kind: string, step: number?): boolean
-	local key = claimKey(attacker, kind) .. (if step then ":" .. tostring(step) else "")
-	local claimed = target:GetAttribute("CombatClaimed_" .. key)
-	if claimed == true then
+	local bag = claimBag(attacker)
+	local key = kind .. ":" .. target:GetFullName() .. (if step then ":" .. tostring(step) else "")
+	if bag.hits[key] then
 		return false
 	end
-	target:SetAttribute("CombatClaimed_" .. key, true)
+	bag.hits[key] = true
 	return true
 end
 
@@ -337,8 +400,48 @@ function CombatCore.reportBlocked(attacker: Model, target: Model, kind: string)
 	})
 end
 
+local function returnDummyHome(target: Model)
+	if not CombatCore.isDummy(target) or not target.Parent then
+		return
+	end
+	if target:GetAttribute("AgarraoAtivo") or target:GetAttribute("EnderAtivo") or target:GetAttribute("ExtensorAtivo") then
+		return
+	end
+	if target:FindFirstChild("AgarraoProtecao") or target:FindFirstChild("EnderProtecao") or target:FindFirstChild("ContraProtecao") then
+		return
+	end
+	CombatFighter.restoreDummy(target)
+end
+
+function CombatCore.reactDummy(target: Model, knock: Vector3, stun: number?)
+	if not CombatCore.isDummy(target) then
+		return
+	end
+	local root = CombatCore.rootOf(target)
+	if not root then
+		return
+	end
+	if not CombatFighter.homeOf(target) then
+		CombatFighter.rememberHome(target)
+	end
+	root.Anchored = false
+	if knock.Magnitude > 0 then
+		root.AssemblyLinearVelocity = knock
+	end
+	local serial = (CombatCore._dummyReturn[target] or 0) + 1
+	CombatCore._dummyReturn[target] = serial
+	local waitTime = math.max(stun or 0.35, 0.45) + 0.35
+	task.delay(waitTime, function()
+		if CombatCore._dummyReturn[target] ~= serial then
+			return
+		end
+		returnDummyHome(target)
+	end)
+end
+
 -- ============ Aplicar dano ============
 function CombatCore.applyHit(attacker: Model, target: Model, spec: { [string]: any }): (boolean, boolean, boolean)
+	spec = CombatCore.fillSpec(spec)
 	local attackerRoot = CombatCore.rootOf(attacker)
 	local targetRoot = CombatCore.rootOf(target)
 	local humanoid = CombatCore.humanoidOf(target)
@@ -370,7 +473,7 @@ function CombatCore.applyHit(attacker: Model, target: Model, spec: { [string]: a
 	local blocked = CombatCore.isBlockedByGuard(attacker, target, spec.blockDot)
 		and spec.breakBlock ~= true and spec.ignoreBlock ~= true
 	local baseDamage = math.max(0, tonumber(spec.damage) or 0)
-	local damage = baseDamage * (if blocked then (spec.blockFactor or 0.2) else 1)
+	local damage = baseDamage * (if blocked then (spec.blockFactor or CombatDamage.BlockFactor) else 1)
 	local knockout = humanoid.Health - damage <= 0
 
 	local knock = Vector3.zero
@@ -383,20 +486,29 @@ function CombatCore.applyHit(attacker: Model, target: Model, spec: { [string]: a
 	end
 
 	if damage > 0 then
-		if spec.nonlethal then
+		if CombatCore.isDummy(target) then
+			humanoid.Health = math.max(1, humanoid.Health - damage)
+		elseif spec.nonlethal then
 			humanoid.Health = math.max(1, humanoid.Health - damage)
 		else
 			humanoid:TakeDamage(damage)
 		end
 		target:SetAttribute("CombatLastHitAt", now())
+		target:SetAttribute("CombatLastDamage", damage)
 		if not blocked then
 			target:SetAttribute("Blocking", false)
 			target:SetAttribute("CombatBlocking", false)
 			if spec.stun and spec.stun > 0 then
 				CombatCore.applyStun(target, humanoid, spec.stun)
 			end
-			if spec.applyKnockback ~= false and not targetRoot.Anchored and knock.Magnitude > 0 then
-				targetRoot.AssemblyLinearVelocity += knock
+			if spec.applyKnockback ~= false and knock.Magnitude > 0 then
+				if CombatCore.isDummy(target) then
+					CombatCore.reactDummy(target, knock, spec.stun)
+				elseif not targetRoot.Anchored then
+					targetRoot.AssemblyLinearVelocity += knock
+				end
+			elseif CombatCore.isDummy(target) then
+				CombatCore.reactDummy(target, Vector3.zero, spec.stun)
 			end
 			attacker:SetAttribute("UltimoAcertoEm", now())
 		end
@@ -416,6 +528,12 @@ function CombatCore.applyHit(attacker: Model, target: Model, spec: { [string]: a
 end
 
 function CombatCore.resolveArea(attacker: Model, boxCFrame: CFrame, boxSize: Vector3, spec: { [string]: any }, opts: { [string]: any }?): number
+	spec = CombatCore.fillSpec(spec)
+	opts = opts or {}
+	if opts.lineOfSight == nil then
+		opts.lineOfSight = true
+	end
+	opts.losOrigin = opts.losOrigin or boxCFrame.Position
 	local targets = CombatCore.queryBox(attacker, boxCFrame, boxSize, opts)
 	local hits = 0
 	for _, target in targets do
@@ -428,6 +546,7 @@ function CombatCore.resolveArea(attacker: Model, boxCFrame: CFrame, boxSize: Vec
 end
 
 function CombatCore.resolveRadius(attacker: Model, origin: Vector3, radius: number, spec: { [string]: any }, opts: { [string]: any }?): number
+	spec = CombatCore.fillSpec(spec)
 	local targets = CombatCore.queryRadius(attacker, origin, radius, opts)
 	local hits = 0
 	for _, target in targets do
@@ -455,8 +574,10 @@ function CombatCore.launch(target: Model, attacker: Model, direction: Vector3, o
 		return 0
 	end
 	local trainingAttacker = target:GetAttribute("TrainingAttacker") == true
-	local trainingHome = if trainingAttacker then target:GetPivot() else nil
-	local dummyHome = if CombatCore.isDummy(target) and not trainingAttacker then root.CFrame else nil
+	local dummy = CombatCore.isDummy(target)
+	if dummy and not CombatFighter.homeOf(target) then
+		CombatFighter.rememberHome(target)
+	end
 	root.Anchored = false
 
 	direction = direction * Vector3.new(1, 0, 1)
@@ -496,9 +617,7 @@ function CombatCore.launch(target: Model, attacker: Model, direction: Vector3, o
 	velocity.Parent = root
 
 	local total = (opts.delay or 0) + (opts.duration or 0.7) + (opts.hoverDuration or 0)
-	if Players:GetPlayerFromCharacter(target) then
-		CombatCore.applyStun(target, humanoid, total)
-	end
+	CombatCore.applyStun(target, humanoid, total)
 	velocity.VectorVelocity = Vector3.zero
 
 	task.spawn(function()
@@ -563,24 +682,16 @@ function CombatCore.launch(target: Model, attacker: Model, direction: Vector3, o
 			humanoid.WalkSpeed = target:GetAttribute("VelOriginal") or savedSpeed
 			target:SetAttribute("VelOriginal", nil)
 		end
-		if trainingAttacker and trainingHome then
-			target:PivotTo(trainingHome)
+		if dummy then
+			CombatFighter.restoreDummy(target)
+		elseif trainingAttacker then
 			root.AssemblyLinearVelocity = Vector3.zero
 			root.Anchored = true
-		elseif dummyHome then
-			root.Anchored = true
-			root.CFrame = dummyHome
 		elseif opts.knockout then
 			humanoid.Health = 0
 		end
 	end)
 	return total
-end
-
-function CombatCore.beginAttack(attacker: Model, kind: string)
-	CombatCore._seq += 1
-	attacker:SetAttribute("CombatHitId", CombatCore._seq)
-	attacker:SetAttribute("CombatHitKind", kind)
 end
 
 return CombatCore
