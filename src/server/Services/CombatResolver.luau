@@ -349,7 +349,7 @@ function CombatResolver.launch(target: Model, attacker: Model, direction: Vector
 	velocity.Parent = root
 
 	local total = (opts.delay or 0) + (opts.duration or 0.7) + (opts.hoverDuration or 0)
-	applyStun(target, humanoid, total)
+	if actorPlayer(target) then applyStun(target, humanoid, total) end
 	velocity.VectorVelocity = Vector3.zero
 	task.spawn(function()
 		if opts.delay and opts.delay > 0 then task.wait(opts.delay) end
