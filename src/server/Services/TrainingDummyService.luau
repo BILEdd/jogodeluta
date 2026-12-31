@@ -6,7 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local StyleConfig = require(Shared.Config.StyleConfig)
 local Remotes = require(Shared.Remotes.PulsoRemotes)
-local CombatResolver = require(script.Parent.CombatResolver)
+local CombatCore = require(Shared.Combat.CombatCore)
 
 local TrainingDummyService = {}
 local started = false
@@ -66,8 +66,11 @@ local function strike(model: Model, target: Model, targetRoot: BasePart)
 
 	task.delay(0.22, function()
 		if not model.Parent or not root.Parent then return end
-		local box = root.CFrame * CFrame.new(0, 0, -4)
-		local targets = CombatResolver.queryBox(model, box, Vector3.new(5, 5, 8), {
+		CombatCore.beginAttack(model, "NPC")
+		CombatCore.activate(model, {
+			range = 8, width = 5, height = 5,
+			damage = 8, stun = 0.35, knockback = 12, lift = 3, kind = "NPC",
+		}, {
 			playersOnly = true,
 			maxTargets = 1,
 			maxDistance = 9,
@@ -75,15 +78,6 @@ local function strike(model: Model, target: Model, targetRoot: BasePart)
 			direction = root.CFrame.LookVector,
 			minDot = 0.45,
 			lineOfSight = true,
-		})
-		local target = targets[1]
-		if not target then return end
-		CombatResolver.applyHit(model, target, {
-			damage = 8,
-			stun = 0.35,
-			knockback = 12,
-			lift = 3,
-			kind = "NPC",
 		})
 	end)
 end

@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local StyleConfig = require(Shared.Config.StyleConfig)
+local CombatCore = require(Shared.Combat.CombatCore)
 
 local DummyService = {}
 
@@ -131,6 +132,7 @@ function DummyService.spawn(at: CFrame)
 	prompt.Triggered:Connect(DummyService.reset)
 
 	CollectionService:AddTag(model, "PulsoDummy")
+	model:SetAttribute("Dummy", true)
 	dummy = model
 	home = root.CFrame
 	DummyService.reset()
