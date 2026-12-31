@@ -73,44 +73,6 @@ local function stopBlock(_player: Player, character: Model, state: State)
 	broadcast("BlockEnd", character)
 end
 
-local stunSerial: { [Model]: number } = {}
-
-local function applyHitstun(target: Model, humanoid: Humanoid, duration: number)
-	local targetPlayer = Players:GetPlayerFromCharacter(target)
-	local targetState = targetPlayer and stateFor(targetPlayer) or nil
-	if targetState then
-		if targetState.blocking then stopBlock(targetPlayer :: Player, target, targetState) end
-		targetState.busyUntil = math.max(targetState.busyUntil, now() + duration)
-	end
-
-	local savedSpeed = target:GetAttribute("CombatStunSavedWalkSpeed")
-	if type(savedSpeed) ~= "number" then
-		savedSpeed = humanoid.WalkSpeed
-		target:SetAttribute("CombatStunSavedWalkSpeed", savedSpeed)
-		target:SetAttribute("CombatStunSavedJumpPower", humanoid.JumpPower)
-	end
-	local serial = (stunSerial[target] or 0) + 1
-	stunSerial[target] = serial
-	humanoid.WalkSpeed = 0
-	humanoid.JumpPower = 0
-	task.delay(duration, function()
-		if stunSerial[target] ~= serial or not target.Parent or not humanoid.Parent then return end
-		local restore = target:GetAttribute("CombatStunSavedWalkSpeed")
-		local restoreJump = target:GetAttribute("CombatStunSavedJumpPower")
-		if type(restore) == "number" then humanoid.WalkSpeed = restore end
-		if type(restoreJump) == "number" then humanoid.JumpPower = restoreJump end
-		target:SetAttribute("CombatStunSavedWalkSpeed", nil)
-		target:SetAttribute("CombatStunSavedJumpPower", nil)
-		if targetPlayer then sync(targetPlayer) end
-	end)
-end
-
-local function isBlockingFacing(targetRoot: BasePart, attackerPosition: Vector3): boolean
-	local towardAttacker = attackerPosition - targetRoot.Position
-	if towardAttacker.Magnitude < 0.01 then return true end
-	return targetRoot.CFrame.LookVector:Dot(towardAttacker.Unit) >= CombatConfig.Block.FrontDot
-end
-
 local function applyHit(player: Player, spec: { [string]: any }, actionName: string)
 	local character, _, root = alive(player)
 	if not (character and root) then return end
@@ -121,7 +83,7 @@ local function applyHit(player: Player, spec: { [string]: any }, actionName: str
 		knockback = spec.launch or 0,
 		lift = spec.lift or 0,
 		kind = actionName,
-		blockFactor = CombatConfig.Block.DamageFactor or 0.2,
+		blockFactor = 0.2,
 		breakBlock = spec.breaksBlock == true,
 	}
 	local queryOptions = {
@@ -311,6 +273,13 @@ function CombatService.start()
 		end
 		if os.clock() - state.lastRequest < 0.035 then return end
 		state.lastRequest = os.clock()
+
+		local currentCharacter = alive(player)
+		local stunUntil = currentCharacter and currentCharacter:GetAttribute("StunUntil")
+		if type(stunUntil) == "number" and now() < stunUntil then
+			sync(player, "Atordoado")
+			return
+		end
 
 		if action == "Equip" then
 			local character = alive(player)
