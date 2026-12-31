@@ -152,7 +152,8 @@ function DummyService.hit(actor: Player | Model, damage: number, knock: Vector3)
 		statusLabel.Text = `{hits} acertos  •  {math.floor(total)} de dano`
 	end
 	if countLabel then
-		countLabel.Text = `último: {if actor:IsA("Player") then actor.DisplayName else actor.Name}`
+		local actorName = if actor:IsA("Player") then actor.DisplayName else actor.Name
+		countLabel.Text = `último: {actorName}`
 	end
 	if fill then
 		fill.Size = UDim2.fromScale(health / MAX_HEALTH, 1)
