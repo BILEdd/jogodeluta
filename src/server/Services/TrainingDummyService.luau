@@ -8,6 +8,7 @@ local StyleConfig = require(Shared.Config.StyleConfig)
 local Remotes = require(Shared.Remotes.PulsoRemotes)
 local CombatResolver = require(script.Parent.CombatResolver)
 local CombatCore = require(Shared.Combat.CombatCore)
+local CombatDummy = require(Shared.Combat.CombatDummy)
 
 local TrainingDummyService = {}
 local started = false
@@ -29,12 +30,8 @@ local function createModel(): Model
 	humanoid.WalkSpeed = 0
 	humanoid.JumpPower = 0
 	humanoid.AutoRotate = false
-	humanoid.MaxHealth = 200
-	humanoid.Health = 200
-	model:SetAttribute("DummyMaxHealth", 200)
+	CombatDummy.apply(model)
 	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
-	root.Anchored = true
-	root.CanCollide = false
 	model:PivotTo(CFrame.lookAt(
 		StyleConfig.Arena.Origin + Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 3),
 		StyleConfig.Arena.Origin + Vector3.new(0, 3, 14)

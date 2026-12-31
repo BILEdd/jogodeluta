@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local StyleConfig = require(Shared.Config.StyleConfig)
 local CombatCore = require(Shared.Combat.CombatCore)
+local CombatDummy = require(Shared.Combat.CombatDummy)
 
 local DummyService = {}
 
@@ -106,12 +107,8 @@ function DummyService.spawn(at: CFrame)
 	model.Name = "PulsoAstralDummy"
 	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
 	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
-	humanoid.RequiresNeck = true
-	humanoid.MaxHealth = 200
-	humanoid.Health = 200
-	model:SetAttribute("DummyMaxHealth", 200)
+	CombatDummy.apply(model)
 	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
-	root.Anchored = true
 	model:PivotTo(at + Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 0))
 	model.Parent = workspace
 
