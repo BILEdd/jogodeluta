@@ -1,7 +1,7 @@
 --!strict
 -- Rua de treino montada com os modelos do kit City.
 -- A rua reta, as calcadas e os carros estacionados seguem a referencia Fallstreet.
--- As paredes grandes do kit viram blocos quebráveis. Props de combate levam a tag Destructible.
+-- Os predios sao feitos de blocos (BuildingBuilder) para quebrar; os props vem do kit.
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,14 +11,15 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local StyleConfig = require(Shared.Config.StyleConfig)
 local CityKitColors = require(Shared.Config.CityKitColors)
 local DestructionService = require(script.Parent.DestructionService)
+local BuildingBuilder = require(script.Parent.BuildingBuilder)
 
 local ArenaService = {}
 
-local ASFALTO = Color3.fromRGB(42, 42, 46)
-local CALCADA = Color3.fromRGB(118, 112, 104)
-local MEIOFIO = Color3.fromRGB(92, 86, 80)
+local ASFALTO = Color3.fromRGB(46, 46, 50)
+local CALCADA = Color3.fromRGB(176, 174, 170)
+local MEIOFIO = Color3.fromRGB(206, 204, 198)
 local METAL = Color3.fromRGB(72, 74, 78)
-local FAIXA = Color3.fromRGB(228, 206, 92)
+local FAIXA = Color3.fromRGB(232, 232, 228)
 local MADEIRA = Color3.fromRGB(122, 86, 54)
 
 local function part(parent: Instance, name: string, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material): Part
@@ -40,13 +41,6 @@ local function group(parent: Instance, name: string): Folder
 	folder.Name = name
 	folder.Parent = parent
 	return folder
-end
-
-local function decor(parent: Instance, name: string, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material): Part
-	local p = part(parent, name, size, cf, color, material)
-	p.CanCollide = false
-	p.CanQuery = false
-	return p
 end
 
 local function destructible(parent: Instance, name: string, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material): Part
@@ -238,38 +232,6 @@ local function findKitModel(name: string): Model?
 	return nil
 end
 
-local FRONT = {
-	["brick-city-apartment"] = { "Door" },
-	["low-poly-city-cafe"] = { "Door", "Door_Glass", "Window_Glass", "Awning_Rail", "Doorstep", "Sign_Board" },
-	["low-poly-corner-shop"] = { "ShopWindow_Glass", "Awning_Canvas", "SignBoard", "Door", "Curb_Front" },
-	["brick-fire-station"] = { "GarageDoor_1", "GarageDoor_2", "Door" },
-}
-
-local function markerPosition(model: Model, name: string): Vector3?
-	local inst = model:FindFirstChild(name, true)
-	if not inst then
-		return nil
-	end
-	if inst:IsA("BasePart") then
-		return inst.Position
-	end
-	local sum = Vector3.zero
-	local count = 0
-	for _, desc in inst:GetDescendants() do
-		if desc:IsA("BasePart") then
-			sum += desc.Position
-			count += 1
-		end
-	end
-	if count > 0 then
-		return sum / count
-	end
-	if inst:IsA("Model") then
-		return inst:GetPivot().Position
-	end
-	return nil
-end
-
 local function sitOnGround(model: Model, groundY: number)
 	local boundsCf, boundsSize = model:GetBoundingBox()
 	local bottom = boundsCf.Position.Y - boundsSize.Y / 2
@@ -277,49 +239,6 @@ local function sitOnGround(model: Model, groundY: number)
 	if math.abs(lift) > 0.05 then
 		model:PivotTo(model:GetPivot() + Vector3.new(0, lift, 0))
 	end
-end
-
--- A frente sai do centro da caixa ate a media das pecas da fachada.
--- Uma porta fora do eixo nao pode decidir sozinha para onde o predio olha.
-local function frontPoint(model: Model): Vector3?
-	local names = FRONT[model.Name]
-	if not names then
-		return nil
-	end
-	local center = model:GetBoundingBox().Position
-	local sum = Vector3.zero
-	local count = 0
-	for _, name in names do
-		local point = markerPosition(model, name)
-		if point then
-			local flat = Vector3.new(point.X - center.X, 0, point.Z - center.Z)
-			if flat.Magnitude >= 1 then
-				sum += Vector3.new(point.X, 0, point.Z)
-				count += 1
-			end
-		end
-	end
-	if count == 0 then
-		return nil
-	end
-	return sum / count
-end
-
-local function faceStreet(model: Model, faceDir: Vector3)
-	local front = frontPoint(model)
-	if not front then
-		return
-	end
-	local pivot = model:GetPivot()
-	local center = model:GetBoundingBox().Position
-	local current = Vector3.new(front.X - center.X, 0, front.Z - center.Z)
-	if current.Magnitude < 0.4 then
-		return
-	end
-	local from = CFrame.lookAt(Vector3.zero, current.Unit)
-	local to = CFrame.lookAt(Vector3.zero, faceDir)
-	local turned = CFrame.new(pivot.Position) * (to * from:Inverse()) * (pivot - pivot.Position)
-	model:PivotTo(turned)
 end
 
 local function placeKit(parent: Instance, name: string, cf: CFrame, breakable: boolean): Model?
@@ -339,35 +258,6 @@ local function placeKit(parent: Instance, name: string, cf: CFrame, breakable: b
 	end
 	return clone
 end
-
--- Predio do kit com a fachada na calcada, virada para a rua.
-local function placeBuilding(parent: Instance, name: string, origin: Vector3, z: number, side: number, breakable: boolean): Model?
-	local model = placeKit(parent, name, CFrame.new(origin + Vector3.new(side * 46, 0, z)), breakable)
-	if not model then
-		return nil
-	end
-	local faceDir = Vector3.new(-side, 0, 0)
-	faceStreet(model, faceDir)
-	local center = model:GetBoundingBox().Position
-	local extents = model:GetExtentsSize()
-	local frontX = center.X - side * (extents.X / 2)
-	local targetX = origin.X + side * 28
-	model:PivotTo(model:GetPivot() + Vector3.new(targetX - frontX, 0, (origin.Z + z) - center.Z))
-	sitOnGround(model, origin.Y)
-	return model
-end
-
-local WALL_PART = {
-	Apt_Brick = true,
-	Building = true,
-	UpperWalls = true,
-	Wall_Back = true,
-	Wall_Left = true,
-	Wall_Right = true,
-	Station_Building = true,
-	HoseBay = true,
-	HoseTower = true,
-}
 
 local function applyLighting()
 	Lighting.ClockTime = 14.4
@@ -439,9 +329,7 @@ function ArenaService.build()
 	end
 	local o = cfg.Origin
 	local length = cfg.Length or 248
-	local width = cfg.Width or 92
 	local halfL = length / 2
-	local halfW = width / 2
 
 	local previous = workspace:FindFirstChild("PulsoAstralArena")
 	if previous then
@@ -452,7 +340,6 @@ function ArenaService.build()
 	folder.Parent = workspace
 
 	local rua = group(folder, "Rua")
-	local fachadas = group(folder, "Fachadas")
 	local predios = group(folder, "Predios")
 	local props = group(folder, "Props")
 	local fundo = group(folder, "Fundo")
@@ -484,18 +371,30 @@ function ArenaService.build()
 	local streetHalf = 12
 	local walk = 8
 	local frontLine = streetHalf + walk
-	part(rua, "Chao", Vector3.new(420, 1, 420), CFrame.new(o - Vector3.new(0, 0.5, 0)), Color3.fromRGB(86, 82, 76), Enum.Material.Concrete)
-	part(rua, "Asfalto", Vector3.new(streetHalf * 2, 0.4, length), CFrame.new(o + Vector3.new(0, 0.05, 0)), ASFALTO, Enum.Material.Asphalt)
-	part(rua, "CalcadaEsq", Vector3.new(walk, 0.45, length), CFrame.new(o + Vector3.new(-(streetHalf + walk / 2), 0.12, 0)), CALCADA, Enum.Material.Concrete)
-	part(rua, "CalcadaDir", Vector3.new(walk, 0.45, length), CFrame.new(o + Vector3.new(streetHalf + walk / 2, 0.12, 0)), CALCADA, Enum.Material.Concrete)
-	part(rua, "MeioFioEsq", Vector3.new(0.45, 0.5, length), CFrame.new(o + Vector3.new(-streetHalf - 0.1, 0.18, 0)), MEIOFIO, Enum.Material.Concrete)
-	part(rua, "MeioFioDir", Vector3.new(0.45, 0.5, length), CFrame.new(o + Vector3.new(streetHalf + 0.1, 0.18, 0)), MEIOFIO, Enum.Material.Concrete)
+	local function ground(name: string, size: Vector3, offset: Vector3, color: Color3, material: Enum.Material): Part
+		local p = destructible(rua, name, size, CFrame.new(o + offset), color, material)
+		p:SetAttribute("Ground", true)
+		return p
+	end
+	part(rua, "Base", Vector3.new(420, 1, 420), CFrame.new(o - Vector3.new(0, 2.5, 0)), Color3.fromRGB(196, 194, 190), Enum.Material.SmoothPlastic)
+	ground("Chao", Vector3.new(420, 2, 420), Vector3.new(0, -1, 0), Color3.fromRGB(150, 148, 146), Enum.Material.Concrete)
+	ground("Asfalto", Vector3.new(streetHalf * 2, 0.4, length), Vector3.new(0, 0.05, 0), ASFALTO, Enum.Material.Asphalt)
+	ground("CalcadaEsq", Vector3.new(walk, 0.45, length), Vector3.new(-(streetHalf + walk / 2), 0.12, 0), CALCADA, Enum.Material.Concrete)
+	ground("CalcadaDir", Vector3.new(walk, 0.45, length), Vector3.new(streetHalf + walk / 2, 0.12, 0), CALCADA, Enum.Material.Concrete)
+	ground("MeioFioEsq", Vector3.new(0.45, 0.5, length), Vector3.new(-streetHalf - 0.1, 0.18, 0), MEIOFIO, Enum.Material.Concrete)
+	ground("MeioFioDir", Vector3.new(0.45, 0.5, length), Vector3.new(streetHalf + 0.1, 0.18, 0), MEIOFIO, Enum.Material.Concrete)
+
+	local function painted(size: Vector3, cf: CFrame, color: Color3, material: Enum.Material)
+		local p = destructible(rua, "Faixa", size, cf, color, material)
+		p.CanCollide = false
+		p:SetAttribute("Ground", true)
+	end
 
 	for z = -halfL + 10, halfL - 10, 10 do
-		decor(rua, "Faixa", Vector3.new(0.4, 0.06, 4.2), CFrame.new(o + Vector3.new(0, 0.28, z)), FAIXA, Enum.Material.SmoothPlastic)
+		painted( Vector3.new(0.4, 0.06, 4.2), CFrame.new(o + Vector3.new(0, 0.28, z)), FAIXA, Enum.Material.SmoothPlastic)
 	end
 	for x = -8, 8, 2.2 do
-		decor(rua, "Zebra", Vector3.new(1.2, 0.06, 6.4), CFrame.new(o + Vector3.new(x, 0.28, 18)), Color3.fromRGB(226, 220, 206), Enum.Material.SmoothPlastic)
+		painted( Vector3.new(1.2, 0.06, 6.4), CFrame.new(o + Vector3.new(x, 0.28, 18)), Color3.fromRGB(226, 220, 206), Enum.Material.SmoothPlastic)
 	end
 
 	local placed = 0
@@ -505,69 +404,38 @@ function ArenaService.build()
 		end
 	end
 
-	local function plant(parent: Instance, name: string, side: number, z: number, breakable: boolean): Model?
-		local model = placeKit(parent, name, CFrame.new(o + Vector3.new(side * 40, 0, z)), breakable)
-		if not model then
-			warn("[Arena] modelo ausente: " .. name)
-			return nil
-		end
-		placed += 1
-		faceStreet(model, Vector3.new(-side, 0, 0))
-		sitOnGround(model, o.Y)
-		local boundsCf, extents = model:GetBoundingBox()
-		local frontX = boundsCf.Position.X - side * (extents.X / 2)
-		local targetX = o.X + side * (frontLine + 0.4)
-		model:PivotTo(model:GetPivot() + Vector3.new(targetX - frontX, 0, (o.Z + z) - boundsCf.Position.Z))
-		sitOnGround(model, o.Y)
-		return model
+	-- prédios de blocos: mesmas posições da rua, um só padrão visual
+	local estilos: { [string]: BuildingBuilder.Style } = {
+		apartamento = { wall = Color3.fromRGB(204, 112, 88), trim = Color3.fromRGB(128, 70, 58), floors = 4 },
+		cafe = { wall = Color3.fromRGB(230, 228, 138), trim = Color3.fromRGB(150, 146, 92), floors = 2 },
+		loja = { wall = Color3.fromRGB(116, 106, 164), trim = Color3.fromRGB(76, 68, 112), floors = 2 },
+		bombeiros = { wall = Color3.fromRGB(190, 70, 66), trim = Color3.fromRGB(226, 220, 210), floors = 2, garage = true },
+	}
+	local largura = { apartamento = 34, cafe = 28, loja = 30, bombeiros = 36 }
+	local depth = 18
+
+	local function facing(side: number, x: number, z: number): CFrame
+		local at = o + Vector3.new(side * x, 0, z)
+		return CFrame.lookAt(at, at - Vector3.new(side, 0, 0))
 	end
 
 	local function pack(side: number, names: { string })
-		local cursor = -halfL + 16
+		local cursor = -halfL + 14
 		for _, name in names do
-			local model = plant(predios, name, side, cursor + 12, false)
-			if model then
-				for _, inst in model:GetDescendants() do
-					if inst:IsA("BasePart") and WALL_PART[inst.Name] then
-						inst:SetAttribute("KitWall", true)
-						DestructionService.mark(inst)
-					end
-				end
-				DestructionService.markModel(model)
-				local _, extents = model:GetBoundingBox()
-				cursor += extents.Z + 1.4
-			else
-				cursor += 28
-			end
+			local width = (largura :: any)[name]
+			BuildingBuilder.build(predios, facing(side, frontLine + 0.4 + depth / 2, cursor + width / 2), width, depth, estilos[name])
+			placed += 1
+			cursor += width + 2.4
 		end
 	end
 
-	pack(-1, {
-		"brick-city-apartment",
-		"low-poly-city-cafe",
-		"low-poly-corner-shop",
-		"brick-city-apartment",
-		"brick-fire-station",
-		"brick-city-apartment",
-	})
-	pack(1, {
-		"brick-city-apartment",
-		"low-poly-corner-shop",
-		"low-poly-city-cafe",
-		"brick-city-apartment",
-		"brick-city-apartment",
-		"brick-fire-station",
-	})
+	pack(-1, { "apartamento", "cafe", "loja", "apartamento", "bombeiros", "cafe" })
+	pack(1, { "loja", "apartamento", "cafe", "loja", "apartamento", "bombeiros" })
 
-	for _, z in { -96, -48, 0, 48, 96 } do
-		plant(fundo, "brick-city-apartment", -1, z, false)
-		plant(fundo, "brick-city-apartment", 1, z, false)
-	end
-	for _, model in fundo:GetChildren() do
-		if model:IsA("Model") then
-			local side = if model:GetBoundingBox().Position.X < o.X then -1 else 1
-			model:PivotTo(model:GetPivot() + Vector3.new(side * 28, 0, 0))
-			sitOnGround(model, o.Y)
+	local fundos = { Color3.fromRGB(150, 146, 158), Color3.fromRGB(176, 160, 142), Color3.fromRGB(134, 150, 162) }
+	for index, z in { -96, -48, 0, 48, 96 } do
+		for _, side in { -1, 1 } do
+			BuildingBuilder.backdrop(fundo, facing(side, 72, z), 36, 40 + (index * 7 + side * 5) % 20, fundos[index % 3 + 1])
 		end
 	end
 
@@ -584,8 +452,8 @@ function ArenaService.build()
 	put("green-newsstand-kiosk", CFrame.new(o + Vector3.new(17.2, 0, 62)) * CFrame.Angles(0, math.rad(-90), 0), true)
 	put("subway-entrance", CFrame.new(o + Vector3.new(-17.4, 0, 92)), true)
 	put("street-market-tents", CFrame.new(o + Vector3.new(17.4, 0, 96)), true)
-	put("scaffolding-kit", CFrame.new(o + Vector3.new(-34, 0, -112)), true)
-	put("construction-site-props", CFrame.new(o + Vector3.new(-28, 0, -112)), true)
+	put("scaffolding-kit", CFrame.new(o + Vector3.new(-34, 0, -130)), true)
+	put("construction-site-props", CFrame.new(o + Vector3.new(-28, 0, -130)), true)
 	put("low-poly-traffic-props", CFrame.new(o + Vector3.new(0, 0, -118)), true)
 	put("city-bike-props", CFrame.new(o + Vector3.new(17.4, 0, -58)), true)
 	put("roadside-billboard", CFrame.new(o + Vector3.new(36, 0, -120)), true)
