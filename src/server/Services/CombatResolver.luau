@@ -183,7 +183,7 @@ function CombatResolver.applyHit(attacker: Model, target: Model, spec: { [string
 	local towardAttacker = attackerRoot.Position - targetRoot.Position
 	local facesAttacker = towardAttacker.Magnitude < 0.01
 		or targetRoot.CFrame.LookVector:Dot(towardAttacker.Unit) >= (spec.blockDot or 0.2)
-	local blocked = blocking and facesAttacker and spec.breakBlock ~= true
+	local blocked = blocking and facesAttacker and spec.breakBlock ~= true and spec.ignoreBlock ~= true
 	local baseDamage = math.max(0, tonumber(spec.damage) or 0)
 	local damage = baseDamage * (if blocked then (spec.blockFactor or 0.2) else 1)
 	local knockout = humanoid.Health - damage <= 0
@@ -259,6 +259,8 @@ function CombatResolver.launch(target: Model, attacker: Model, direction: Vector
 	local humanoid = humanoidOf(target)
 	local root = rootOf(target)
 	if not humanoid or not root or humanoid.Health <= 0 then return 0 end
+	if CollectionService:HasTag(target, "PulsoDummy") then return 0 end
+	root.Anchored = false
 
 	direction = direction * Vector3.new(1, 0, 1)
 	direction = if direction.Magnitude > 0.01 then direction.Unit else root.CFrame.LookVector
@@ -302,6 +304,10 @@ function CombatResolver.launch(target: Model, attacker: Model, direction: Vector
 		while target:GetAttribute("ExtensorSeq") == seq and velocity.Parent and os.clock() - started < (opts.duration or 0.7) do
 			local dt = RunService.Heartbeat:Wait()
 			currentVelocity -= Vector3.yAxis * (opts.gravity or 80) * dt
+			if opts.horizontalDrag then
+				local drag = math.exp(-opts.horizontalDrag * dt)
+				currentVelocity = Vector3.new(currentVelocity.X * drag, currentVelocity.Y, currentVelocity.Z * drag)
+			end
 			local flat = Vector3.new(currentVelocity.X, 0, currentVelocity.Z)
 			if not bounced and opts.wallBounce and flat.Magnitude > 2 then
 				local params = RaycastParams.new()
