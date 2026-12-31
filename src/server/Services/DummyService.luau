@@ -107,6 +107,9 @@ function DummyService.spawn(at: CFrame)
 	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
 	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	humanoid.RequiresNeck = true
+	humanoid.MaxHealth = 200
+	humanoid.Health = 200
+	model:SetAttribute("DummyMaxHealth", 200)
 	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
 	root.Anchored = true
 	model:PivotTo(at + Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 0))

@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local StyleConfig = require(Shared.Config.StyleConfig)
 local Remotes = require(Shared.Remotes.PulsoRemotes)
+local CombatResolver = require(script.Parent.CombatResolver)
 local CombatCore = require(Shared.Combat.CombatCore)
 
 local TrainingDummyService = {}
@@ -28,6 +29,9 @@ local function createModel(): Model
 	humanoid.WalkSpeed = 0
 	humanoid.JumpPower = 0
 	humanoid.AutoRotate = false
+	humanoid.MaxHealth = 200
+	humanoid.Health = 200
+	model:SetAttribute("DummyMaxHealth", 200)
 	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
 	root.Anchored = true
 	root.CanCollide = false

@@ -5,6 +5,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CombatCore = require(Shared.Combat.CombatCore)
+local CombatDamage = require(Shared.Combat.CombatDamage)
 
 local CombatResolver = {}
 
@@ -18,7 +19,13 @@ CombatResolver.launch = CombatCore.launch
 CombatResolver.applyStun = CombatCore.applyStun
 
 function CombatResolver.applyHit(attacker: Model, target: Model, spec: { [string]: any }): (boolean, boolean, boolean)
-	return CombatCore.applyHit(attacker, target, spec)
+	local hitSpec = table.clone(spec)
+	local info = CombatDamage.get(spec.kind or "")
+	if hitSpec.damage == nil and info.damage then hitSpec.damage = info.damage end
+	if hitSpec.stun == nil and info.stun then hitSpec.stun = info.stun end
+	if hitSpec.knockback == nil and info.knockback then hitSpec.knockback = info.knockback end
+	if hitSpec.lift == nil and info.lift then hitSpec.lift = info.lift end
+	return CombatCore.applyHit(attacker, target, hitSpec)
 end
 
 function CombatResolver.resolveArea(attacker: Model, boxCFrame: CFrame, boxSize: Vector3, spec: { [string]: any }, opts: { [string]: any }?): number
