@@ -2,6 +2,8 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+local CombatResolver = require(ServerScriptService:WaitForChild("Server"):WaitForChild("Services"):WaitForChild("CombatResolver"))
 
 local mod = ReplicatedStorage:WaitForChild("GolpeExtensor")
 local C = require(mod.Config)
@@ -39,81 +41,26 @@ end
 
 -- ===== Reação do alvo: o que faz o golpe ser um EXTENDER =====
 local function lancar(alvo, atacante, dir, jaSuspenso)
-	local hum, raiz = partes(alvo)
-	if not hum then return end
-	if sessoes[Players:GetPlayerFromCharacter(alvo)] then
-		cancelar(Players:GetPlayerFromCharacter(alvo))
-	end
-
-	local seq = (alvo:GetAttribute("ExtensorSeq") or 0) + 1
-	alvo:SetAttribute("ExtensorSeq", seq)
-	local duracao = jaSuspenso and 0.35 or (C.HitStop + C.TempoSubida + C.TempoSuspenso)
-	alvo:SetAttribute("Atordoado", true)
-	alvo:SetAttribute("ExtSuspenso", true)
-	alvo:SetAttribute("AtordoadoAte", agora() + duracao)
-
-	local ehNPC = Players:GetPlayerFromCharacter(alvo) == nil
-	if ehNPC then
-		if alvo:GetAttribute("VelOriginal") == nil then
-			alvo:SetAttribute("VelOriginal", hum.WalkSpeed)
-		end
-		hum.WalkSpeed = 0
-		if raiz:CanSetNetworkOwnership() then raiz:SetNetworkOwner(nil) end
-	end
-
-	for _, n in { "ExtVel", "ExtAtt" } do
-		local antigo = raiz:FindFirstChild(n)
-		if antigo then antigo:Destroy() end
-	end
-	local att = Instance.new("Attachment")
-	att.Name, att.Parent = "ExtAtt", raiz
-	local lv = Instance.new("LinearVelocity")
-	lv.Name = "ExtVel"
-	lv.Attachment0 = att
-	lv.RelativeTo = Enum.ActuatorRelativeTo.World
-	lv.MaxForce = raiz.AssemblyMass * 2000
-	lv.VectorVelocity = Vector3.zero -- hit-stop
-	lv.Parent = raiz
-
-	local function vivo() return alvo:GetAttribute("ExtensorSeq") == seq and lv.Parent ~= nil end
-
-	task.spawn(function()
-		task.wait(C.HitStop)
-		if not vivo() then return end
-		local vel = dir * (jaSuspenso and 6 or C.LancarFrente) + Vector3.yAxis * (jaSuspenso and 6 or C.LancarCima)
-		local t0, quicou = os.clock(), false
-		local params = RaycastParams.new()
-		params.FilterType = Enum.RaycastFilterType.Exclude
-		params.FilterDescendantsInstances = { alvo, atacante, workspace:FindFirstChild("VFX_Extensor") }
-		while vivo() and os.clock() - t0 < duracao - C.HitStop do
-			local t = os.clock() - t0
-			if not quicou and vel.Magnitude > 4 then
-				local h = Vector3.new(vel.X, 0, vel.Z)
-				local hit = h.Magnitude > 1 and workspace:Raycast(raiz.Position, h.Unit * 4, params)
-				if hit and hit.Instance.CanCollide and math.abs(hit.Normal.Y) < 0.5 then
-					quicou = true -- quique na parede: devolve o alvo para o atacante
-					vel = hit.Normal * C.QuiqueParede + Vector3.yAxis * 18
-					evento:FireAllClients("Quique", hit.Position, hit.Normal)
-				end
-			end
-			if t < C.TempoSubida then
-				lv.VectorVelocity = vel
-			else
-				lv.VectorVelocity = Vector3.new(vel.X * 0.08, -2.5, vel.Z * 0.08) -- flutua: janela de combo
-			end
-			RunService.Heartbeat:Wait()
-		end
-		if alvo:GetAttribute("ExtensorSeq") ~= seq then return end
-		lv:Destroy()
-		att:Destroy()
-		alvo:SetAttribute("Atordoado", nil)
-		alvo:SetAttribute("ExtSuspenso", nil)
-		if ehNPC then
-			hum.WalkSpeed = alvo:GetAttribute("VelOriginal") or 16
-			alvo:SetAttribute("VelOriginal", nil)
-		end
-	end)
-	return duracao
+	local hum = partes(alvo)
+	if not hum then return 0 end
+	local targetPlayer = Players:GetPlayerFromCharacter(alvo)
+	if targetPlayer and sessoes[targetPlayer] then cancelar(targetPlayer) end
+	return CombatResolver.launch(alvo, atacante, dir, {
+		delay = C.HitStop,
+		forwardSpeed = jaSuspenso and 6 or C.LancarFrente,
+		upSpeed = jaSuspenso and 6 or C.LancarCima,
+		duration = C.TempoSubida,
+		gravity = 75,
+		hoverDuration = C.TempoSuspenso,
+		hoverForward = 0,
+		hoverY = -2.5,
+		wallBounce = C.QuiqueParede,
+		wallUp = 18,
+		wallEvent = "Quique",
+		remote = evento,
+		suspended = true,
+		maxForce = 2000,
+	})
 end
 
 local function inimigo(plr, alvo)
@@ -130,49 +77,40 @@ local function golpear(plr, s, dir)
 
 	local origem, anterior = raiz.Position, raiz.Position
 	local t0 = os.clock()
-	local params = OverlapParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { s.char }
-
 	while sessoes[plr] == s and os.clock() - t0 < C.TempoInvestida + C.ToleranciaRede do
 		local atual = raiz.Position
 		local comp = math.min((atual - anterior).Magnitude, C.DistanciaInvestida) + C.Alcance
 		local centro = (anterior + atual) / 2 + dir * C.Alcance / 2
-		local caixa = workspace:GetPartBoundsInBox(CFrame.lookAt(centro, centro + dir),
-			Vector3.new(C.Largura, C.Altura, comp), params)
+		local alvos = CombatResolver.queryBox(s.char,
+			CFrame.lookAt(centro, centro + dir),
+			Vector3.new(C.Largura, C.Altura, comp),
+			{
+				maxTargets = C.MaxAlvos,
+				excludeInstances = { workspace:FindFirstChild("VFX_Extensor") },
+				lineOfSight = true,
+				predicate = function(model, _humanoid, targetRoot)
+					if not inimigo(plr, model) then return false end
+					local frente = (targetRoot.Position - origem):Dot(dir)
+					return frente > -2 and frente < C.DistanciaInvestida + C.Alcance + 3
+				end,
+			})
 		anterior = atual
 
-		local alvos, vistos = {}, {}
-		for _, p in caixa do
-			local modelo = p:FindFirstAncestorOfClass("Model")
-			while modelo and not modelo:FindFirstChildOfClass("Humanoid") do
-				modelo = modelo:FindFirstAncestorOfClass("Model")
-			end
-			if modelo and not vistos[modelo] and #alvos < C.MaxAlvos then
-				vistos[modelo] = true
-				local h, r = partes(modelo)
-				if h and inimigo(plr, modelo) and not modelo:FindFirstChildOfClass("ForceField") then
-					local frente = (r.Position - origem):Dot(dir)
-					if frente > -2 and frente < C.DistanciaInvestida + C.Alcance + 3 then
-						-- sem acertar através de parede
-						local rp = RaycastParams.new()
-						rp.FilterType = Enum.RaycastFilterType.Exclude
-						rp.FilterDescendantsInstances = { s.char, modelo, workspace:FindFirstChild("VFX_Extensor") }
-						local bloqueio = workspace:Raycast(origem, r.Position - origem, rp)
-						if not (bloqueio and bloqueio.Instance.CanCollide) then
-							table.insert(alvos, modelo)
-						end
-					end
-				end
-			end
-		end
-
 		if #alvos > 0 then
+			for _, alvo in alvos do
+				if CombatResolver.tryCounter(s.char, alvo) then return cancelar(plr) end
+			end
 			local lista = {}
 			for _, alvo in alvos do
-				local h, r = partes(alvo)
+				local _, r = partes(alvo)
 				local repetido = alvo:GetAttribute("ExtSuspenso") == true
-				h:TakeDamage(repetido and C.DanoRepetido or C.Dano)
+				CombatResolver.applyHit(s.char, alvo, {
+					damage = repetido and C.DanoRepetido or C.Dano,
+					kind = "Extender",
+					stun = 0.25,
+					applyKnockback = false,
+					checkCounter = false,
+				})
 				local dur = lancar(alvo, s.char, dir, repetido)
 				table.insert(lista, { alvo = alvo, pos = r.Position, dur = dur or 0 })
 			end
