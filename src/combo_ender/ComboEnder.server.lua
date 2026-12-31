@@ -151,6 +151,12 @@ local function executar(plr, char, dir, rapido, lista)
 
 	-- SEQUÊNCIA
 	if contraAtacado(char, alvo) then return end
+	if CombatResolver.isBlockedByGuard(char, alvo) then
+		CombatResolver.reportBlocked(char, alvo, "Ender")
+		liberar(char, lista[char])
+		lista[char] = nil
+		return true
+	end
 	local vh, vr = vivo(alvo)
 	local vplr = Players:GetPlayerFromCharacter(alvo)
 	if vplr and ativos[vplr] then return end
