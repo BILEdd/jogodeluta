@@ -21,7 +21,6 @@ function SelectionScreen.isOpen(): boolean
 	return gui.Enabled
 end
 
--- botão "Estilo" quando a luva está guardada
 function SelectionScreen.equipped(isEquipped: boolean)
 	if isEquipped then
 		gui.Enabled = false
@@ -37,8 +36,20 @@ function SelectionScreen.init(onEquip: () -> ())
 	opener = Theme.screen("PulsoAbrir", playerGui, 3)
 	opener.Enabled = false
 
-	local open = Theme.button("ESTILO [G]", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.45, 0),
-		Size = UDim2.fromOffset(130, 40), TextColor3 = Theme.Destaque }, opener:FindFirstChild("Root") :: Frame)
+	-- Indicador clicável no canto superior esquerdo, inspirado na referência.
+	local open = Theme.make("TextButton", {
+		Name = "StyleOpener",
+		Position = UDim2.fromOffset(28, 88),
+		Size = UDim2.fromOffset(260, 30),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Text = "◆  Estilo: Padrão",
+		TextColor3 = Theme.Texto,
+		TextSize = 17,
+		Font = Theme.Forte,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		AutoButtonColor = false,
+	}, opener:FindFirstChild("Root") :: Frame) :: TextButton
 	open.Activated:Connect(function()
 		SelectionScreen.show(true)
 	end)
