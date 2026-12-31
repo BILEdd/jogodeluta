@@ -1,553 +1,441 @@
 --!strict
--- HUD de combate alinhado à referência mobile.
--- Os controles são botões reais (Activated/InputBegan), não apenas elementos visuais.
+-- HUD de combate no padrão da referencia mobile.
+-- Tudo (joystick, pulo, combate, hotbar, menu) esta aqui; nomes, teclas e habilidades
+-- vem de StyleConfig, entao um estilo novo atualiza a HUD automaticamente.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local StyleConfig = require(Shared.Config.StyleConfig)
 local HudConfig = require(Shared.Config.HudConfig)
-local Theme = require(script.Parent.Theme)
 
-export type Callbacks = {
-	press: (string) -> (),
-	release: (string) -> (),
-	action: (string) -> (),
-}
-
-type SlotView = {
-	button: TextButton,
-	nameLabel: TextLabel,
-	keyLabel: TextLabel,
-	cover: Frame,
-	timer: TextLabel,
-	stroke: UIStroke,
-	accent: Color3,
-}
-
-type HintView = {
-	button: TextButton,
-	nameLabel: TextLabel,
-	keyLabel: TextLabel,
-}
+local CL = HudConfig.Colors
+local L = HudConfig.Layout
+local TOUCH = UserInputService.TouchEnabled
+local DESIGN_W = if TOUCH then 900 else L.ReferenceWidth
+local DESIGN_H = if TOUCH then 400 else L.ReferenceHeight
 
 local HUD = {}
 local gui: ScreenGui
 local root: Frame
+local stage: Frame
+local joystick: Frame
+local joyKnob: Frame
+local jumpBtn: TextButton
+local skillSlots: { [string]: any } = {}
+local combatRows: { [string]: any } = {}
+local combatMap: { [string]: any } = {}
+local menu: Frame
+local menuBtn: TextButton
 local toast: Frame
 local toastText: TextLabel
+local panel: Frame
+local panelTitle: TextLabel
+local panelDesc: TextLabel
+local panelEquip: TextButton
+local panelClose: TextButton
+local panelQuality: TextButton
 local chargeBar: Frame
 local chargeFill: Frame
-local slots: { [string]: SlotView } = {}
-local hints: { [string]: HintView } = {}
-local cooldowns: { [string]: number } = {}
-local customCooldowns: { [string]: number } = {}
-local energy = StyleConfig.EnergyMax
-local energyStamp = 0
-local chargeStart: number? = nil
+local comboRow: Frame
+local comboCount: TextLabel
+local comboLabel: TextLabel
+local callbacks: any = {}
+local joystickX, joystickY = 0, 0
+local joyTouchId = nil
+local equipped = false
+local quality = nil
 local messageStamp = 0
-local callbacks: Callbacks
-local viewportConnection: RBXScriptConnection? = nil
-local TOUCH = UserInputService.TouchEnabled
+local chargeStart = nil
+local energy = 100
+local energyStamp = 0
+local player = Players.LocalPlayer
 
-local function make(className: string, props: { [string]: any }, parent: Instance): any
-	local object = Instance.new(className)
-	for key, value in props do
-		(object :: any)[key] = value
-	end
-	object.Parent = parent
-	return object
+local function make(class: string, props: { [string]: any }, parent: Instance): any
+	local inst = Instance.new(class)
+	for k, v in props do (inst :: any)[k] = v end
+	inst.Parent = parent
+	return inst
 end
 
-local function makeLabel(parent: Instance, text: string, size: number, color: Color3, font: Enum.Font, props: { [string]: any }): TextLabel
-	props.Text = text
-	props.TextSize = size
-	props.TextColor3 = color
-	props.Font = font
-	props.BackgroundTransparency = 1
-	props.Active = false
+local function label(parent: Instance, text: string, size: number, color: Color3, font: Enum.Font, props: { [string]: any }): TextLabel
+	props.Text = text; props.TextSize = size; props.TextColor3 = color; props.Font = font
+	props.BackgroundTransparency = 1; props.Active = false
 	return make("TextLabel", props, parent)
 end
 
--- Para ações contínuas, pressionar inicia a ação e soltar encerra.
-local function bindHold(button: GuiButton, ability: string)
-	local held = false
-	local activeInputType: Enum.UserInputType? = nil
+-- Escala adaptativa usando a area segura do proprio ScreenGui
+local function fit()
+	if not gui then return end
+	local s = L.FallbackScale
+	if gui.AbsoluteSize.X > 0 then
+		s = math.min(gui.AbsoluteSize.X / DESIGN_W, gui.AbsoluteSize.Y / DESIGN_H)
+		s = math.clamp(s, 0.35, 2.2)
+	end
+	local sc = stage:FindFirstChildOfClass("UIScale") :: UIScale
+	sc.Scale = s
+	root.Size = UDim2.fromScale(1 / s, 1 / s)
+end
 
+local function bindHold(button: GuiButton, ability: string)
+	local held, kind = false, nil
 	local function begin(input: InputObject)
-		if input.UserInputType ~= Enum.UserInputType.MouseButton1
-			and input.UserInputType ~= Enum.UserInputType.Touch then
-			return
-		end
-		if held then
-			return
-		end
-		held = true
-		activeInputType = input.UserInputType
+		if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then return end
+		if held then return end
+		held = true; kind = input.UserInputType
 		callbacks.press(ability)
 	end
-
 	local function finish(input: InputObject)
-		if not held or not activeInputType then
-			return
-		end
-		if input.UserInputType == activeInputType then
-			held = false
-			activeInputType = nil
+		if not held or not kind then return end
+		if input.UserInputType == kind then
+			held = false; kind = nil
 			callbacks.release(ability)
 		end
 	end
-
 	button.InputBegan:Connect(begin)
 	button.InputEnded:Connect(finish)
 	UserInputService.InputEnded:Connect(finish)
 end
 
-local function makeKeyBadge(parent: Instance, text: string, x: number, y: number, size: number): (Frame, TextLabel, UIStroke)
-	local badge = make("Frame", {
-		Position = UDim2.fromOffset(x, y),
-		Size = UDim2.fromOffset(size, size),
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		Active = false,
-		ZIndex = 11,
-	}, parent) :: Frame
-
-	local stroke = make("UIStroke", {
-		Color = Theme.Texto,
-		Thickness = 2,
-		Transparency = 0.08,
-	}, badge) :: UIStroke
-
-	local keyLabel = makeLabel(badge, text, if text == "M1" then 15 else 18, Theme.Texto, Theme.Forte, {
-		Size = UDim2.fromScale(1, 1),
-		TextXAlignment = Enum.TextXAlignment.Center,
-		TextYAlignment = Enum.TextYAlignment.Center,
-		ZIndex = 12,
-	}) :: TextLabel
-
-	return badge, keyLabel, stroke
+local function keyBadge(parent: Instance, text: string, size: number, x: number, y: number)
+	local badge = make("Frame", { Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1, BorderSizePixel = 0, Active = false, ZIndex = 11 }, parent)
+	make("UIStroke", { Color = CL.Contorno, Thickness = 2, Transparency = 0.1 }, badge)
+	local lbl = label(badge, text, if text == "M1" then 14 else 18, CL.Texto, Enum.Font.GothamBold, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Center, ZIndex = 12 })
+	return badge, lbl
 end
 
-local function createSkillSlot(parent: Frame, slotData: { ability: string?, keyName: string }, x: number, width: number)
-	local ability = slotData.ability
-	local displayNames = {
-		Starter = if TOUCH then "Starter" else "Combo Starter",
-		Ender = if TOUCH then "Ender" else "Combo Ender",
-		ComboExtender = if TOUCH then "Extender" else "Combo Extender",
-		Counter = if TOUCH then "Counter" else "Combo Counter",
-	}
-	local displayName = if ability then (displayNames[ability] or ability) else "livre"
+local function tintFor(ability: string): Color3
+	local info = (StyleConfig.Abilities :: any)[ability]
+	if info and info.color then return info.color end
+	return CL.Texto
+end
 
-	local button = make("TextButton", {
-		Name = if ability then "Skill_" .. ability else "EmptySlot_" .. slotData.keyName,
-		Position = UDim2.fromOffset(x, 0),
-		Size = UDim2.fromOffset(width, 56),
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		Text = "",
-		AutoButtonColor = false,
-		Active = ability ~= nil,
-		Selectable = false,
-		ZIndex = 10,
-	}, parent) :: TextButton
-
-	local nameLabel = makeLabel(button, displayName, if TOUCH then 17 else 21,
-		if ability == "Starter" then Color3.fromRGB(255, 135, 30)
-			elseif ability == "Ender" then Color3.fromRGB(135, 75, 255)
-			elseif ability == "ComboExtender" then Color3.fromRGB(70, 150, 255)
-			elseif ability == "Counter" then Color3.fromRGB(255, 45, 45)
-			elseif ability then Theme.Texto else Theme.Suave, Theme.Forte, {
-			Position = UDim2.fromOffset(0, 0),
-			Size = UDim2.new(1, -48, 1, 0),
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextYAlignment = Enum.TextYAlignment.Center,
-			ZIndex = 11,
-		}) :: TextLabel
-
-	local keyBadge, keyLabel, stroke = makeKeyBadge(button, slotData.keyName, width - 42, 8, 40)
-	keyBadge.Name = "KeyBadge"
-
-	-- Cores dos quatro ataques novos: Starter laranja, Ender roxo,
-	-- Extender azul e Counter vermelho.
-	local accent = if ability == "ComboExtender" then Color3.fromRGB(70, 150, 255)
-		elseif ability == "Starter" then Color3.fromRGB(255, 135, 30)
-		elseif ability == "Ender" then Color3.fromRGB(135, 75, 255)
-		elseif ability == "Counter" then Color3.fromRGB(255, 45, 45)
-		else Theme.Texto
-	stroke.Color = accent
-
-	if not ability then
-		return
+local function skillDisplayName(ability: string): string
+	local info = (StyleConfig.Abilities :: any)[ability]
+	if info and info.name then
+		local n = info.name
+		if TOUCH then n = n:gsub("^Combo ", "") end
+		return n
 	end
+	return ability
+end
 
-	local cover = make("Frame", {
-		Name = "CooldownCover",
-		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = Theme.Contorno,
-		BackgroundTransparency = 0.35,
-		BorderSizePixel = 0,
-		Visible = false,
-		Active = false,
-		ZIndex = 13,
-	}, button) :: Frame
-
-	local timer = makeLabel(cover, "", 16, Theme.Texto, Theme.Forte, {
-		Size = UDim2.fromScale(1, 1),
-		TextXAlignment = Enum.TextXAlignment.Center,
-		TextYAlignment = Enum.TextYAlignment.Center,
-		ZIndex = 14,
-	}) :: TextLabel
-
-	slots[ability] = {
-		button = button,
-		nameLabel = nameLabel,
-		keyLabel = keyLabel,
-		cover = cover,
-		timer = timer,
-		stroke = stroke,
-		accent = accent,
-	}
-
+local function createSkillSlot(parent: Frame, ability: string, keyName: string, x: number, width: number)
+	local info = (StyleConfig.Abilities :: any)[ability]
+	local btn = make("TextButton", { Name = "Skill_" .. ability, Position = UDim2.fromOffset(x, 0), Size = UDim2.fromOffset(width, 56), BackgroundTransparency = 1, BorderSizePixel = 0, Text = "", AutoButtonColor = false, Active = true, Selectable = false, ZIndex = 10 }, parent)
+	local nameColor = if info then tintFor(ability) else CL.Suave
+	local nameLabel = label(btn, if info then skillDisplayName(ability) else "livre", if TOUCH then 17 else 21, nameColor, Enum.Font.GothamBold, { Position = UDim2.fromOffset(0, 0), Size = UDim2.new(1, -48, 1, 0), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Center, ZIndex = 11 })
+	local badge, keyLabel = keyBadge(btn, keyName, 40, width - 42, 8)
+	badge.Name = "KeyBadge"
+	if not info then return nil end
+	local cover = make("Frame", { Name = "CooldownCover", Size = UDim2.fromScale(1, 1), BackgroundColor3 = CL.Escuro, BackgroundTransparency = 0.4, BorderSizePixel = 0, Visible = false, Active = false, ZIndex = 13 }, btn)
+	local timer = label(cover, "", 16, CL.Texto, Enum.Font.GothamBold, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Center, ZIndex = 14 })
+	skillSlots[ability] = { button = btn, nameLabel = nameLabel, keyLabel = keyLabel, cover = cover, timer = timer, accent = tintFor(ability) }
+	local color = tintFor(ability)
+	badge:FindFirstChildOfClass("UIStroke").Color = color
 	if ability == "ComboExtender" then
-		bindHold(button, ability)
+		bindHold(btn, ability)
 	else
-		button.Activated:Connect(function()
-			callbacks.press(ability :: string)
+		btn.Activated:Connect(function()
+			if callbacks.press then callbacks.press(ability) end
 		end)
 	end
+	return btn
 end
 
-local function createRightHint(parent: Frame, ability: string, title: string, keyName: string, yScale: number)
-	local row = make("TextButton", {
-		Name = "CombatHint_" .. ability,
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -20, yScale, 0),
-		Size = UDim2.fromOffset(if TOUCH then 208 else 184, if TOUCH then 62 else 46),
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		Text = "",
-		AutoButtonColor = false,
-		Active = true,
-		Selectable = false,
-		ZIndex = 10,
-	}, parent) :: TextButton
-
+local function createCombatRow(title: string, keyName: string, ability: string, yOffset: number)
+	local row = make("TextButton", { Name = "CombatHint_" .. ability, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -20, 0.5, yOffset), Size = UDim2.fromOffset(if TOUCH then 200 else 184, if TOUCH then 62 else 46), BackgroundTransparency = 1, BorderSizePixel = 0, Text = "", AutoButtonColor = false, Active = true, Selectable = false, ZIndex = 10 }, stage)
 	local keySize = if TOUCH then 48 else 40
-	local nameLabel = makeLabel(row, title, if TOUCH then 20 else 22, Theme.Texto, Theme.Forte, {
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -(keySize + 12), 0.5, 0),
-		Size = UDim2.new(1, -(keySize + 22), 1, 0),
-		TextXAlignment = Enum.TextXAlignment.Right,
-		TextYAlignment = Enum.TextYAlignment.Center,
-		ZIndex = 11,
-	}) :: TextLabel
+	local nameLabel = label(row, title, if TOUCH then 20 else 22, CL.Texto, Enum.Font.GothamBold, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -(keySize + 12), 0.5, 0), Size = UDim2.new(1, -(keySize + 22), 1, 0), TextXAlignment = Enum.TextXAlignment.Right, TextYAlignment = Enum.TextYAlignment.Center, ZIndex = 11 })
+	local badge, keyLabel = keyBadge(row, keyName, keySize, 0, 0)
+	badge.AnchorPoint = Vector2.new(1, 0.5)
+	badge.Position = UDim2.new(1, 0, 0.5, 0)
+	combatRows[ability] = { button = row, nameLabel = nameLabel, keyLabel = keyLabel }
+	combatMap[ability] = row
+	return row
+end
 
-	local keyBadge, keyLabel = makeKeyBadge(row, keyName, 0, 0, keySize)
-	keyBadge.AnchorPoint = Vector2.new(1, 0.5)
-	keyBadge.Position = UDim2.new(1, 0, 0.5, 0)
-
-	hints[ability] = {
-		button = row,
-		nameLabel = nameLabel,
-		keyLabel = keyLabel,
-	}
-
-	if ability == "Pulse" or ability == "Block" then
-		bindHold(row, ability)
-	elseif ability == "Dash" then
-		row.Activated:Connect(function()
-			callbacks.press("Dash")
-		end)
-	end
+local function setMenu(visible: boolean)
+	if menu then menu.Visible = visible end
 end
 
 function HUD.message(text: string)
+	if not toast then return end
 	messageStamp += 1
 	local stamp = messageStamp
 	toastText.Text = text
 	toast.Visible = text ~= ""
-
 	task.delay(2.2, function()
 		if stamp == messageStamp and toast.Parent then
-			toast.Visible = false
-			toastText.Text = ""
+			toast.Visible = false; toastText.Text = ""
 		end
 	end)
 end
 
 function HUD.flash(ability: string)
-	local slot = slots[ability]
+	local slot = skillSlots[ability]
 	if slot then
-		slot.stroke.Color = Theme.Destaque
-		slot.stroke.Transparency = 0
+		slot.nameLabel.TextColor3 = CL.Foco
 		task.delay(0.18, function()
-			if slot.stroke.Parent then
-				slot.stroke.Color = slot.accent
-				slot.stroke.Transparency = 0.08
-			end
+			if slot.nameLabel.Parent then slot.nameLabel.TextColor3 = slot.accent end
 		end)
 	end
-
-	local hint = hints[ability]
-	if hint then
-		hint.nameLabel.TextColor3 = Theme.Destaque
+	local row = combatRows[ability]
+	if row then
+		row.nameLabel.TextColor3 = CL.Foco
 		task.delay(0.18, function()
-			if hint.nameLabel.Parent then
-				hint.nameLabel.TextColor3 = Theme.Texto
-			end
+			if row.nameLabel.Parent then row.nameLabel.TextColor3 = CL.Texto end
 		end)
 	end
 end
 
-function HUD.update(state: { equipped: boolean, energy: number, cooldowns: { [string]: number }, reason: string? })
-	gui.Enabled = state.equipped
-	energy = state.energy
+function HUD.update(state: any)
+	gui.Enabled = true
+	equipped = state.equipped == true
+	energy = state.energy or 0
 	energyStamp = workspace:GetServerTimeNow()
-	cooldowns = table.clone(state.cooldowns)
-
-	local now = workspace:GetServerTimeNow()
-	for ability, expiresAt in customCooldowns do
-		if expiresAt > now then
-			cooldowns[ability] = math.max(cooldowns[ability] or 0, expiresAt)
-		else
-			customCooldowns[ability] = nil
+	if state.cooldowns then
+		for ability, expiry in state.cooldowns do
+			local slot = skillSlots[ability]
+			if slot then slot.cooldownUntil = expiry end
 		end
 	end
-
 	if state.reason then HUD.message(state.reason) end
+	if menu then
+		panelEquip.Text = if equipped then "Desequipar" else "Equipar"
+		panelEquip.Visible = true
+	end
+	if not equipped then HUD.charge(false) end
 end
 
 function HUD.cooldown(ability: string, duration: number)
-	local expiresAt = workspace:GetServerTimeNow() + duration
-	customCooldowns[ability] = expiresAt
-	cooldowns[ability] = expiresAt
+	local slot = skillSlots[ability]
+	if slot then slot.cooldownUntil = workspace:GetServerTimeNow() + duration end
 end
 
 function HUD.charge(active: boolean)
 	chargeStart = if active then os.clock() else nil
-	chargeBar.Visible = active
-	if not active then
-		chargeFill.Size = UDim2.fromScale(0, 1)
-	end
+	if chargeBar then chargeBar.Visible = active end
+	if not active and chargeFill then chargeFill.Size = UDim2.fromScale(0, 1) end
 end
 
 function HUD.togglePanel()
-	-- O menu personalizado foi removido; o menu padrão do Roblox permanece.
+	if menu then setMenu(not menu.Visible) end
 end
 
-function HUD.setQualityText(_name: string)
-	-- Sem texto de qualidade no HUD de combate.
+function HUD.setQualityText(name: string)
+	quality = name
+	if panelQuality then panelQuality.Text = "Qualidade: " .. name end
 end
 
--- Ajusta a escala da interface ao tamanho da tela.
--- A versão anterior tinha aqui um bloco antigo de criação de slots, com
--- variáveis que não existiam; isso interrompia HUD.init antes de criar as GUIs.
-local function resize()
-	local camera = workspace.CurrentCamera
-	if not camera then
-		return
+function HUD.setCombo(count: number)
+	if not comboCount then return end
+	if count > 0 then
+		comboCount.Text = tostring(count)
+		comboLabel.Visible = true
+		comboCount.Visible = true
+	else
+		comboCount.Visible = false
+		comboLabel.Visible = false
 	end
-
-	local scale = root:FindFirstChildOfClass("UIScale") :: UIScale?
-	if not scale then
-		return
-	end
-
-	local referenceWidth = if TOUCH then 844 else 1280
-	scale.Scale = math.clamp(camera.ViewportSize.X / referenceWidth, 0.7, 1.12)
 end
 
-function HUD.init(handlers: Callbacks)
-	callbacks = handlers
-	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
+function HUD.setEquipped(value: boolean)
+	equipped = value
+	if panelEquip then panelEquip.Text = if value then "Desequipar" else "Equipar" end
+end
 
-	local old = playerGui:FindFirstChild("PulsoHUD")
-	if old then
-		old:Destroy()
+function HUD.isMenuOpen(): boolean
+	return menu ~= nil and menu.Visible
+end
+
+local function buildMenu(parent: Frame)
+	menu = make("Frame", { Name = "Menu", Size = UDim2.fromOffset(380, 330), Position = UDim2.fromOffset(24, 96), BackgroundColor3 = CL.Cartao, BackgroundTransparency = 0.06, BorderSizePixel = 0, Visible = false, ZIndex = 30 }, parent)
+	make("UICorner", { CornerRadius = UDim.new(0, 18) }, menu)
+	make("UIStroke", { Color = CL.Contorno, Thickness = 2, Transparency = 0.35 }, menu)
+	local head = label(menu, "MENU", 20, CL.Texto, Enum.Font.GothamBlack, { Position = UDim2.fromOffset(20, 14), Size = UDim2.fromOffset(200, 30), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 31 })
+	local close = make("TextButton", { Name = "Fechar", Position = UDim2.fromOffset(326, 14), Size = UDim2.fromOffset(40, 40), BackgroundColor3 = CL.Escuro, Text = "×", TextColor3 = CL.Texto, TextSize = 26, Font = Enum.Font.GothamBlack, BorderSizePixel = 0, AutoButtonColor = false, ZIndex = 31 }, menu)
+	make("UICorner", { CornerRadius = UDim.new(0, 10) }, close)
+	close.Activated:Connect(function() setMenu(false) end)
+	local function item(text: string, y: number, cb: () -> ()): TextButton
+		local b = make("TextButton", { Position = UDim2.fromOffset(20, y), Size = UDim2.fromOffset(340, 44), BackgroundColor3 = CL.Cartao, BackgroundTransparency = 0.12, BorderSizePixel = 0, Text = text, TextColor3 = CL.Texto, TextSize = 18, Font = Enum.Font.GothamBold, TextXAlignment = Enum.TextXAlignment.Left, AutoButtonColor = true, ZIndex = 31 }, menu)
+		make("UICorner", { CornerRadius = UDim.new(0, 10) }, b)
+		make("UIStroke", { Color = CL.Contorno, Thickness = 1, Transparency = 0.7 }, b)
+		b.Activated:Connect(cb)
+		return b
 	end
-
-	slots = {}
-	hints = {}
-	cooldowns = {}
-	customCooldowns = {}
-
-	gui = make("ScreenGui", {
-		Name = "PulsoHUD",
-		ResetOnSpawn = false,
-		IgnoreGuiInset = true,
-		DisplayOrder = 8,
-		Enabled = false,
-	}, playerGui) :: ScreenGui
-
-	root = make("Frame", {
-		Name = "Root",
-		BackgroundTransparency = 1,
-		Size = UDim2.fromScale(1, 1),
-		Active = false,
-	}, gui) :: Frame
-	make("UIScale", { Scale = 1 }, root)
-
-	if viewportConnection then
-		viewportConnection:Disconnect()
-		viewportConnection = nil
-	end
-	resize()
-	local camera = workspace.CurrentCamera
-	if camera then
-		viewportConnection = camera:GetPropertyChangedSignal("ViewportSize"):Connect(resize)
-	end
-
-	makeLabel(root, "◆  Estilo: Padrão", 17, Theme.Texto, Theme.Forte, {
-		Position = UDim2.fromOffset(28, 88),
-		Size = UDim2.fromOffset(260, 30),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextYAlignment = Enum.TextYAlignment.Center,
-		ZIndex = 2,
-	})
-
-	-- Hotbar horizontal com os quatro slots definidos em HudConfig.
-	local widths = if TOUCH then { 130, 130, 130, 130 } else { 185, 185, 185, 185 }
-	local dividerGap = if TOUCH then 10 else 23
-	local totalWidth = 0
-	for index, width in widths do
-		totalWidth += width
-		if index < #widths then
-			totalWidth += dividerGap
+	item("Estilo de luta", 60, function()
+		setMenu(false)
+		if callbacks.action then callbacks.action("SelectStyle") end
+	end)
+	panelEquip = item("Desequipar", 112, function()
+		if callbacks.action then callbacks.action("Unequip") end
+	end)
+	item("Qualidade", 164, function()
+		if callbacks.action then callbacks.action("Quality") end
+	end)
+	item("Demonstracao", 216, function()
+		if callbacks.action then callbacks.action("Demo") end
+	end)
+	local info = label(menu, "", 13, CL.Suave, Enum.Font.Gotham, { Position = UDim2.fromOffset(20, 270), Size = UDim2.fromOffset(340, 46), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, ZIndex = 31 })
+	local function hint()
+		local parts = {}
+		for _, key in (StyleConfig.Order :: any) do
+			local inf = (StyleConfig.Abilities :: any)[key]
+			if inf then table.insert(parts, (if inf.keyName then inf.keyName else "?") .. ": " .. inf.name) end
 		end
+		info.Text = table.concat(parts, "  ·  ")
+	end
+	hint()
+	panel = menu
+end
+
+local function buildJoystick(parent: Frame)
+	local size = 200
+	joystick = make("Frame", { Name = "Joystick", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 52, 1, -64), Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1, Active = true, ZIndex = 8 }, parent)
+	make("UIAspectRatioConstraint", { AspectRatio = 1 }, joystick)
+	local ring = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 1 }, joystick)
+	make("UICorner", { CornerRadius = UDim.new(1, 0) }, ring)
+	make("UIStroke", { Color = CL.Anel, Thickness = 2, Transparency = 0.15 }, ring)
+	local inner = make("Frame", { Size = UDim2.fromScale(0.84, 0.84), Position = UDim2.fromScale(0.08, 0.08), BackgroundColor3 = CL.Cartao, BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 2 }, joystick)
+	make("UICorner", { CornerRadius = UDim.new(1, 0) }, inner)
+	joyKnob = make("Frame", { Name = "Knob", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.36, 0.36), BackgroundColor3 = CL.Thumb, BackgroundTransparency = 0.1, BorderSizePixel = 0, ZIndex = 3 }, joystick)
+	make("UICorner", { CornerRadius = UDim.new(1, 0) }, joyKnob)
+	make("UIStroke", { Color = CL.Contorno, Thickness = 2, Transparency = 0.4 }, joyKnob)
+		local function setJoy(nx: number, ny: number)
+		joystickX, joystickY = nx, ny
+		if callbacks.move then callbacks.move(nx, ny) end
 	end
 
-	local bar = make("Frame", {
-		Name = "CombatHotbar",
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, if TOUCH then -128 else -118),
-		Size = UDim2.fromOffset(totalWidth, 56),
-		BackgroundTransparency = 1,
-		Active = false,
-	}, root) :: Frame
+	local function updateKnob(px: number, py: number)
+		local half = joystick.AbsoluteSize.X * 0.5
+		if half <= 0 then return end
+		local cx, cy = joystick.AbsolutePosition.X + half, joystick.AbsolutePosition.Y + half
+		local dx, dy = (px - cx) / half, (py - cy) / half
+		local mag = math.sqrt(dx * dx + dy * dy)
+		if mag > 1 then dx, dy = dx / mag, dy / mag end
+		joyKnob.Position = UDim2.fromScale(0.5 + dx * 0.34, 0.5 + dy * 0.34)
+		setJoy(dx, dy)
+	end
 
+	joystick.InputBegan:Connect(function(input: InputObject)
+		if input.UserInputType ~= Enum.UserInputType.Touch and input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
+		joyTouchId = input.UserInputType == Enum.UserInputType.Touch and input :GetAttribute and nil or nil
+		joyTouchId = input
+		updateKnob(input.Position.X, input.Position.Y)
+	end)
+	joystick.InputChanged:Connect(function(input: InputObject)
+		if joyTouchId ~= input then return end
+		updateKnob(input.Position.X, input.Position.Y)
+	end)
+	joystick.InputEnded:Connect(function(input: InputObject)
+		if joyTouchId ~= input then return end
+		joyTouchId = nil
+		joyKnob.Position = UDim2.fromScale(0.5, 0.5)
+		setJoy(0, 0)
+	end)
+	-- teclado tambem alimenta o joystick (WASD/setas) via MoveDirection, sem duplicar
+end
+
+local function buildJump(parent: Frame)
+	jumpBtn = make("TextButton", { Name = "Jump", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -30, 1, -70), Size = UDim2.fromOffset(170, 170), BackgroundColor3 = CL.Escuro, BackgroundTransparency = 0.18, BorderSizePixel = 0, Text = "", AutoButtonColor = false, ZIndex = 8 }, parent)
+	make("UICorner", { CornerRadius = UDim.new(1, 0) }, jumpBtn)
+	make("UIStroke", { Color = CL.Anel, Thickness = 3, Transparency = 0.1 }, jumpBtn)
+	local arrow = label(jumpBtn, "▲", 56, CL.Focо or CL.Texto, Enum.Font.GothamBlack, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Center, ZIndex = 9 })
+	jumpBtn.Activated:Connect(function()
+		if callbacks.jump then callbacks.jump() end
+	end)
+end
+
+local function build(parent: Frame)
+	root = make("Frame", { Name = "Root", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Active = false }, parent)
+	stage = make("Frame", { Name = "Stage", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Active = false }, root)
+	make("UIScale", { Scale = 1 }, stage)
+
+	-- topo: indicador do estilo + botao de menu
+	label(stage, "◆  Estilo: " .. tostring(StyleConfig.Name or "Padrão"), 17, CL.Texto, Enum.Font.GothamBold, { Position = UDim2.fromOffset(28, 88), Size = UDim2.fromOffset(320, 30), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Center, ZIndex = 2 })
+	menuBtn = make("TextButton", { Name = "MenuBtn", Position = UDim2.fromOffset(22, 22), Size = UDim2.fromOffset(54, 54), BackgroundColor3 = CL.Placa, BackgroundTransparency = 0.05, BorderSizePixel = 0, Text = "≡", TextColor3 = CL.Texto, TextSize = 30, Font = Enum.Font.GothamBlack, AutoButtonColor = false, ZIndex = 20 }, stage)
+	make("UICorner", { CornerRadius = UDim.new(0, 14) }, menuBtn)
+	menuBtn.Activated:Connect(function() setMenu(not (menu and menu.Visible)) end)
+	buildMenu(stage)
+
+	-- combate basico: Soco (M1), Defesa (F), Esquiva (Q)
+	createCombatRow("Soco", HudConfig.Combat.Soco.keyName, HudConfig.Combat.Soco.ability, -108)
+	createCombatRow("Defesa", HudConfig.Combat.Defesa.keyName, HudConfig.Combat.Defesa.ability, 0)
+	createCombatRow("Esquiva", HudConfig.Combat.Esquiva.keyName, HudConfig.Combat.Esquiva.ability, 108)
+
+	-- hotbar central com as habilidades do estilo (ordem e quantidade de HudConfig.Slots)
+	local slots = HudConfig.Slots
+	local hw = if TOUCH then 130 else 185
+	local gap = if TOUCH then 10 else 23
+	local total = 0
+	for i = 1, #slots do total += hw; if i < #slots then total += gap end end
+	local bar = make("Frame", { Name = "CombatHotbar", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, if TOUCH then -128 else -118), Size = UDim2.fromOffset(total, 56), BackgroundTransparency = 1, Active = false, ZIndex = 10 }, stage)
 	local x = 0
-	for index, slotData in HudConfig.Slots do
-		local width = widths[index] or 62
-		createSkillSlot(bar, slotData, x, width)
-		x += width
-
-		if index < #HudConfig.Slots then
-			local divider = make("Frame", {
-				Name = "SlotDivider",
-				Position = UDim2.fromOffset(x + math.floor(dividerGap / 2), 8),
-				Size = UDim2.fromOffset(1, 40),
-				BackgroundColor3 = Theme.Suave,
-				BackgroundTransparency = 0.35,
-				BorderSizePixel = 0,
-				Active = false,
-			}, bar)
-			divider.ZIndex = 2
-			x += dividerGap
+	for i, slotData in slots do
+		createSkillSlot(bar, slotData.ability, slotData.keyName, x, hw)
+		x += hw
+		if i < #slots then
+			make("Frame", { Name = "SlotDivider", Position = UDim2.fromOffset(x + math.floor(gap / 2), 8), Size = UDim2.fromOffset(1, 40), BackgroundColor3 = CL.Suave, BackgroundTransparency = 0.35, BorderSizePixel = 0, Active = false, ZIndex = 11 }, bar)
+			x += gap
 		end
 	end
 
-	-- Ações básicas à direita. São TextButtons reais e funcionam por toque e mouse.
-	createRightHint(root, "Pulse", "Soco", "M1", 0.57)
-	createRightHint(root, "Block", "Defesa", "Shift", 0.655)
-	createRightHint(root, "Dash", "Esquiva", "Q", 0.74)
+	-- contador de combo e dica de teclas
+	comboRow = make("Frame", { Name = "ComboRow", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, if TOUCH then -78 else -66), Size = UDim2.fromOffset(if TOUCH then 420 else 600, 36), BackgroundTransparency = 1, Active = false, ZIndex = 2 }, stage)
+	comboCount = label(comboRow, "", 26, CL.Foco, Enum.Font.GothamBlack, { Position = UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(80, 36), TextXAlignment = Enum.TextXAlignment.Right, TextYAlignment = Enum.TextYAlignment.Center, Visible = false })
+	comboLabel = label(comboRow, "COMBO", 16, CL.Texto, Enum.Font.GothamBlack, { Position = UDim2.fromOffset(88, 0), Size = UDim2.fromOffset(120, 36), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Center, Visible = false })
+	label(comboRow, if TOUCH then "Clique: combo   Q: esquiva   F: defesa" else "Combo: clique      Esquiva: Q      Defesa: F", if TOUCH then 14 else 17, CL.Texto, Enum.Font.GothamBold, { Position = UDim2.fromOffset(0, 4), Size = UDim2.fromOffset(if TOUCH then 420 else 600, 28), TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Center })
 
-	makeLabel(root, "Combo: clique      Esquiva: Q      Defesa: Shift", if TOUCH then 14 else 17,
-		Theme.Texto, Theme.Forte, {
-			AnchorPoint = Vector2.new(0.5, 1),
-			Position = UDim2.new(0.5, 0, 1, if TOUCH then -76 else -64),
-			Size = UDim2.fromOffset(if TOUCH then 420 else 600, 28),
-			TextXAlignment = Enum.TextXAlignment.Center,
-			TextYAlignment = Enum.TextYAlignment.Center,
-			ZIndex = 2,
-		})
+	chargeBar = make("Frame", { Name = "ChargeBar", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, if TOUCH then -190 else -174), Size = UDim2.fromOffset(190, 5), BackgroundColor3 = CL.Anel, BorderSizePixel = 0, Visible = false, Active = false, ZIndex = 3 }, stage)
+	chargeFill = make("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = CL.Foco, BorderSizePixel = 0, Active = false }, chargeBar)
 
-	chargeBar = make("Frame", {
-		Name = "ChargeBar",
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, if TOUCH then -190 else -174),
-		Size = UDim2.fromOffset(190, 4),
-		BackgroundColor3 = Theme.Borda,
-		BorderSizePixel = 0,
-		Visible = false,
-		Active = false,
-	}, root) :: Frame
-
-	chargeFill = make("Frame", {
-		Size = UDim2.fromScale(0, 1),
-		BackgroundColor3 = Theme.Destaque,
-		BorderSizePixel = 0,
-		Active = false,
-	}, chargeBar) :: Frame
-
-	toast = make("Frame", {
-		Name = "CombatToast",
-		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 28, 1, -38),
-		Size = UDim2.fromOffset(300, 40),
-		BackgroundColor3 = Theme.Fundo,
-		BackgroundTransparency = 0.12,
-		BorderSizePixel = 0,
-		Visible = false,
-		Active = false,
-	}, root) :: Frame
-	make("UICorner", { CornerRadius = UDim.new(0, 18) }, toast)
-
-	local infoIcon = make("TextLabel", {
-		Position = UDim2.fromOffset(10, 7),
-		Size = UDim2.fromOffset(26, 26),
-		BackgroundColor3 = Theme.Texto,
-		Text = "i",
-		TextColor3 = Theme.Fundo,
-		TextSize = 18,
-		Font = Theme.Titulo,
-		BorderSizePixel = 0,
-		Active = false,
-	}, toast) :: TextLabel
+	toast = make("Frame", { Name = "CombatToast", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 28, 1, -38), Size = UDim2.fromOffset(300, 40), BackgroundColor3 = CL.Cartao, BackgroundTransparency = 0.15, BorderSizePixel = 0, Visible = false, Active = false, ZIndex = 5 }, stage)
+	make("UICorner", { CornerRadius = UDim.new(0, 20) }, toast)
+	local infoIcon = make("TextLabel", { Position = UDim2.fromOffset(10, 7), Size = UDim2.fromOffset(26, 26), BackgroundColor3 = CL.Texto, Text = "i", TextColor3 = CL.Escuro, TextSize = 18, Font = Enum.Font.GothamBlack, BorderSizePixel = 0, Active = false }, toast)
 	make("UICorner", { CornerRadius = UDim.new(1, 0) }, infoIcon)
+	toastText = label(toast, "", 13, CL.Texto, Enum.Font.Gotham, { Position = UDim2.fromOffset(46, 0), Size = UDim2.new(1, -54, 1, 0), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Center })
 
-	toastText = makeLabel(toast, "", 13, Theme.Texto, Theme.Corpo, {
-		Position = UDim2.fromOffset(46, 0),
-		Size = UDim2.new(1, -54, 1, 0),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextYAlignment = Enum.TextYAlignment.Center,
-	}) :: TextLabel
+	if TOUCH then
+		buildJoystick(stage)
+		buildJump(stage)
+	else
+		-- no PC o joystick/pulo ficam ocultos; teclado cuida do movimento e do pulo
+		label(stage, "F: Defesa   Q: Esquiva   E: Extender   Espaço: Pulo", 14, CL.Suave, Enum.Font.GothamBold, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -26), Size = UDim2.fromOffset(520, 22), TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Center, ZIndex = 2 })
+	end
+
+	fit()
+end
+
+function HUD.init(handlers: any)
+	callbacks = handlers
+	local playerGui = player:WaitForChild("PlayerGui")
+	local old = playerGui:FindFirstChild("PulsoHUD")
+	if old then old:Destroy() end
+	skillSlots = {}; combatRows = {}; combatMap = {}
+	gui = make("ScreenGui", { Name = "PulsoHUD", ResetOnSpawn = false, IgnoreGuiInset = true, ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets, DisplayOrder = 8, Enabled = true }, playerGui)
+	build(gui)
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 
 	RunService.RenderStepped:Connect(function()
-		if not gui.Parent then
-			return
-		end
-
+		if not gui.Parent then return end
 		local now = workspace:GetServerTimeNow()
-		local currentEnergy = math.min(
-			StyleConfig.EnergyMax,
-			energy + (now - energyStamp) * StyleConfig.EnergyRegen
-		)
-
-		for ability, slot in slots do
+		local currentEnergy = math.min(StyleConfig.EnergyMax, energy + (now - energyStamp) * StyleConfig.EnergyRegen)
+		for ability, slot in skillSlots do
 			local info = (StyleConfig.Abilities :: any)[ability]
-			local remaining = (cooldowns[ability] or 0) - now
-			local cooling = remaining > 0.08
-			local hasEnergy = currentEnergy >= info.cost
-
+			local remaining = (slot.cooldownUntil or 0) - now
+			local cooling = remaining > 0.05
+			local hasEnergy = currentEnergy >= (info.cost or 0)
 			slot.cover.Visible = cooling or not hasEnergy
-			slot.timer.Text = if cooling then string.format("%.1f", remaining)
-				elseif not hasEnergy then "SEM ENERGIA"
-				else ""
-
-			slot.nameLabel.TextColor3 = if cooling or not hasEnergy then Theme.Suave else slot.accent
-			slot.keyLabel.TextColor3 = if cooling or not hasEnergy then Theme.Suave else slot.accent
-			slot.stroke.Color = if cooling or not hasEnergy then Theme.Suave else slot.accent
-			slot.stroke.Transparency = if cooling or not hasEnergy then 0.45 else 0.08
+			slot.timer.Text = if cooling then string.format("%.1f", remaining) elseif not hasEnergy then "SEM ENERGIA" else ""
+			slot.nameLabel.TextColor3 = if cooling or not hasEnergy then CL.Suave else slot.accent
+			slot.keyLabel.TextColor3 = if cooling or not hasEnergy then CL.Suave else slot.accent
 		end
-
 		if chargeStart then
-			chargeFill.Size = UDim2.fromScale(
-				math.clamp((os.clock() - chargeStart) / StyleConfig.ChargeMax, 0, 1),
-				1
-			)
+			chargeFill.Size = UDim2.fromScale(math.clamp((os.clock() - chargeStart) / StyleConfig.ChargeMax, 0, 1), 1)
 		end
 	end)
 end
