@@ -22,20 +22,20 @@ local function createModel(): Model
 	description.RightLegColor = Color3.fromRGB(42, 30, 38)
 	local model = Players:CreateHumanoidModelFromDescriptionAsync(description, Enum.HumanoidRigType.R15)
 	model.Name = "PulsoAstralAtacante"
+	model:SetAttribute("TrainingAttacker", true)
 	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
 	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	humanoid.WalkSpeed = 0
 	humanoid.JumpPower = 0
 	humanoid.AutoRotate = false
 	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
-	root.Anchored = false
+	root.Anchored = true
 	root.CanCollide = false
 	model:PivotTo(CFrame.lookAt(
 		StyleConfig.Arena.Origin + Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 3),
 		StyleConfig.Arena.Origin + Vector3.new(0, 3, 14)
 	))
 	model.Parent = workspace
-	if root:CanSetNetworkOwnership() then root:SetNetworkOwner(nil) end
 	return model
 end
 
