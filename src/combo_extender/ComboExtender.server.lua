@@ -88,16 +88,10 @@ local function golpear(plr, s, dir)
 
 	local origem, anterior = raiz.Position, raiz.Position
 	local t0 = os.clock()
-	local params = OverlapParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { s.char }
-
 	while sessoes[plr] == s and os.clock() - t0 < C.TempoInvestida + C.ToleranciaRede do
 		local atual = raiz.Position
 		local comp = math.min((atual - anterior).Magnitude, C.DistanciaInvestida) + C.Alcance
 		local centro = (anterior + atual) / 2 + dir * C.Alcance / 2
-		local caixa = workspace:GetPartBoundsInBox(CFrame.lookAt(centro, centro + dir),
-			Vector3.new(C.Largura, C.Altura, comp), params)
 		anterior = atual
 
 		local alvos = CombatResolver.queryBox(s.char,
