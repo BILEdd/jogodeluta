@@ -34,6 +34,16 @@ local function send(action: string)
 	request:FireServer(action)
 end
 
+local function sendExtensorInput(state: Enum.UserInputState)
+	local playerGui = player:WaitForChild("PlayerGui")
+	local bridge = playerGui:FindFirstChild("ExtensorHUDInput")
+	if bridge and bridge:IsA("BindableEvent") then
+		bridge:Fire(state)
+	else
+		HUD.message("Soco Extensor ainda não carregou")
+	end
+end
+
 local function bump(character: Model): number
 	serial[character] = (serial[character] or 0) + 1
 	return serial[character]
@@ -275,6 +285,10 @@ local function press(ability: string)
 	elseif ability == "Block" then
 		blocking = true
 		send("BlockStart")
+	elseif ability == "Extensor" then
+		HUD.cooldown("Extensor", StyleConfig.Abilities.Extensor.cooldown)
+		HUD.flash("Extensor")
+		sendExtensorInput(Enum.UserInputState.Begin)
 	else
 		send(ability)
 	end
@@ -290,6 +304,8 @@ local function release(ability: string)
 	elseif ability == "Block" and blocking then
 		blocking = false
 		send("BlockEnd")
+	elseif ability == "Extensor" then
+		sendExtensorInput(Enum.UserInputState.End)
 	end
 end
 
@@ -368,6 +384,9 @@ function StyleController.start()
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
 			press("Pulse")
 		end
+		if input.KeyCode == Enum.KeyCode.ButtonY then
+			press("Extensor")
+		end
 		for _, ability in StyleConfig.Order do
 			local key = (StyleConfig.Abilities :: any)[ability].key
 			if key and input.KeyCode == key then
@@ -393,6 +412,8 @@ function StyleController.start()
 			release("Charge")
 		elseif input.KeyCode == StyleConfig.Abilities.Block.key then
 			release("Block")
+		elseif input.KeyCode == StyleConfig.Abilities.Extensor.key or input.KeyCode == Enum.KeyCode.ButtonY then
+			release("Extensor")
 		end
 	end)
 
