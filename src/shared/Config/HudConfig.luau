@@ -3,12 +3,12 @@
 export type Slot = { ability: string?, keyName: string }
 
 local HudConfig = {
-	-- 4 vagas. As duas últimas estão RESERVADAS para as próximas habilidades.
+	-- Punho Eco, Rajada, Soco Extensor e uma vaga futura.
 	Slots = {
 		{ ability = "Charge", keyName = "E" },
 		{ ability = "Special", keyName = "R" },
-		{ ability = nil, keyName = "V" }, -- VAGA LIVRE 1
-		{ ability = nil, keyName = "B" }, -- VAGA LIVRE 2
+		{ ability = "Extensor", keyName = "V" },
+		{ ability = nil, keyName = "B" }, -- VAGA FUTURA
 	} :: { Slot },
 
 	-- Ações básicas: aparecem só como dica de tecla. NÃO colocar na barra.
