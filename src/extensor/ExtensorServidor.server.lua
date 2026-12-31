@@ -104,15 +104,17 @@ local function golpear(plr, s, dir)
 			for _, alvo in alvos do
 				local _, r = partes(alvo)
 				local repetido = alvo:GetAttribute("ExtSuspenso") == true
-				CombatResolver.applyHit(s.char, alvo, {
+				local applied, _, blocked = CombatResolver.applyHit(s.char, alvo, {
 					damage = repetido and C.DanoRepetido or C.Dano,
 					kind = "Extender",
 					stun = 0.25,
 					applyKnockback = false,
 					checkCounter = false,
 				})
-				local dur = lancar(alvo, s.char, dir, repetido)
-				table.insert(lista, { alvo = alvo, pos = r.Position, dur = dur or 0 })
+				if applied and not blocked then
+					local dur = lancar(alvo, s.char, dir, repetido)
+					table.insert(lista, { alvo = alvo, pos = r.Position, dur = dur or 0 })
+				end
 			end
 			s.char:SetAttribute("UltimoAcertoEm", agora())
 			evento:FireAllClients("Impacto", s.char, dir, lista)
