@@ -95,6 +95,9 @@ local function findJoints(character: Model, rig: Rig)
 end
 
 function AnimationController.play(character: Model, name: string, nextName: string?, hold: boolean?)
+	if not AnimationData[name] then
+		return
+	end
 	getRig(character).action = { name = name, start = os.clock(), nextName = nextName, hold = hold == true }
 end
 

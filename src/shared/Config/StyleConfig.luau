@@ -1,5 +1,6 @@
 --!strict
 local StyleConfig = {
+	Id = "PulsoAstral",
 	Name = "Pulso Astral",
 	Description = "Quatro técnicas especiais: Starter, Ender, Extender e Counter.",
 
@@ -67,7 +68,7 @@ local StyleConfig = {
 	Arena = {
 		Enabled = true,
 		Origin = Vector3.new(0, 1, 0),
-		Size = 90,
+		Size = 112,
 		TeleportOnSpawn = true,
 		AdjustLighting = true,
 	},

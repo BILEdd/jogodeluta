@@ -36,6 +36,11 @@ Exemplo com o nome `Nova` na tecla V. Faça **todos** os passos:
 - **Combate único:** `src/shared/Combat/CombatCore.luau` (hitbox, alvo, dano, stun, knockback, lançamento).
   Dano e alcance em `CombatDamage.luau`. Player e Dummy usam `CombatFighter.luau`.
 - Os quatro especiais (`src/combo_*`) continuam com a própria sequência, mas acertam pelo mesmo núcleo.
+  Eles só rodam com `FightStyle = PulsoAstral`.
+- **Estilos:** Pulso Astral (`StyleConfig`) e Manto Nulo (`GravityConfig`), listados em `StyleCatalog`.
+  Manto Nulo usa Arrasto (H), Cratera (G), Orbe (E) e Colapso (R). Destruição em blocos:
+  `DestructionService` + peças com tag `Destructible` na arena.
+  A arena é um quarteirão modular (`ArenaService`): rua, fachadas em blocos, lojas no térreo, postes, props e skyline. Os kits City e Fallstreet foram só referência; os arquivos não entram no jogo. Colapso puxa esses blocos pelo `DestructionService`.
 - **Não usados pelo jogo, não editar esperando efeito:** `Services/CombatService`, `UI/CombatHUD`,
   `Config/CombatConfig`, `Config/CombatAnimationData`. `docs/COMBAT_REBUILD.md` descreve esse código parado.
 - Atualize esta seção quando isso mudar.

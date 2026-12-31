@@ -151,7 +151,8 @@ end
 local function iniciar(plr)
 	local char = plr.Character
 	local hum, raiz = partes(char)
-	if not hum or sessoes[plr] or char:GetAttribute("Atordoado") or (recargas[plr] or 0) > agora() then
+	if not hum or sessoes[plr] or char:GetAttribute("Atordoado") or (recargas[plr] or 0) > agora()
+		or char:GetAttribute("FightStyle") ~= "PulsoAstral" then
 		return evento:FireClient(plr, "Recusado")
 	end
 	local ultimo = char:GetAttribute("UltimoAcertoEm")

@@ -28,6 +28,13 @@ CombatDamage.Kinds = {
 	Flash = { damage = 32, stun = 1.00, knockback = 65, range = 12, width = 5.4, height = 5.6, cone = 0.4, limb = "RightHand", y = 0.3, breaksBlock = true },
 	Rush = { damage = 3, stun = 0.35, knockback = 3, range = 9, width = 5, height = 5.4, cone = 0.3, limb = "RightHand", y = 0.3 },
 	Upper = { damage = 16, stun = 0.90, knockback = 30, lift = 55, range = 10, width = 5, height = 6, cone = 0.2, limb = "RightHand", y = 0.6 },
+	-- Manto Nulo
+	Arrasto = { damage = 6, stun = 0.40, knockback = 4, range = 28, width = 6, height = 6, cone = 0.25 },
+	Cratera = { damage = 14, stun = 0.85, knockback = 8, lift = -20, range = 14, width = 14, height = 8, cone = 0 },
+	Orbe = { damage = 10, stun = 0.40, knockback = 12, range = 8, width = 5, height = 5, cone = 0 },
+	ColapsoTick = { damage = 3, stun = 0.20, knockback = 0 },
+	Colapso = { damage = 28, stun = 1.00, knockback = 36, lift = 18, range = 16, width = 16, height = 12, cone = 0 },
+	Destroco = { damage = 6, stun = 0.25, knockback = 10 },
 }
 
 function CombatDamage.get(kind: string): { [string]: any }

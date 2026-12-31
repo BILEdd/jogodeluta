@@ -188,7 +188,8 @@ evento.OnServerEvent:Connect(function(plr, acao)
 	local hum, raiz = vivo(char)
 	if not hum or ativos[plr] or posturas[plr] or (recargas[plr] or 0) > agora() or raiz.Anchored
 		or char:FindFirstChild("AgarraoProtecao") or char:FindFirstChild("EnderProtecao")
-		or char:GetAttribute("ExtensorAtivo") or char:GetAttribute("AgarraoAtivo") or char:GetAttribute("EnderAtivo") then
+		or char:GetAttribute("ExtensorAtivo") or char:GetAttribute("AgarraoAtivo") or char:GetAttribute("EnderAtivo")
+		or char:GetAttribute("FightStyle") ~= "PulsoAstral" then
 		return evento:FireClient(plr, "Recusado")
 	end
 	local reversal = char:GetAttribute("Atordoado") == true

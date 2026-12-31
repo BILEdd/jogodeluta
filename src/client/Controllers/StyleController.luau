@@ -7,6 +7,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local StyleConfig = require(Shared.Config.StyleConfig)
+local StyleCatalog = require(Shared.Config.StyleCatalog)
 local AnimationData = require(Shared.Config.AnimationData)
 local Remotes = require(Shared.Remotes.PulsoRemotes)
 
@@ -22,6 +23,7 @@ local player = Players.LocalPlayer
 local request: RemoteEvent
 
 local equipped = false
+local activeStyle: any = StyleConfig
 local awakened = false
 local charging = false
 local attacking = false
@@ -30,8 +32,8 @@ local blocking = false
 local auras: { [Model]: () -> () } = {}
 local serial: { [Model]: number } = {}
 
-local function send(action: string)
-	request:FireServer(action)
+local function send(action: string, extra: any?)
+	request:FireServer(action, extra)
 end
 
 local ATTACK_BRIDGES = {
@@ -84,9 +86,10 @@ end
 
 local events: { [string]: (Model, any, boolean) -> () } = {}
 
-function events.Equip(character, _, mine)
+function events.Equip(character, data, mine)
 	bump(character)
 	AnimationController.play(character, "Equip")
+	local mantle = (data and data.style == "MantoNulo") or character:GetAttribute("FightStyle") == "MantoNulo"
 	local marks = AnimationData.Equip.markers
 	after(character, marks.ignite, function()
 		VFX.ignite(character)
@@ -94,8 +97,13 @@ function events.Equip(character, _, mine)
 	after(character, marks.burst, function()
 		local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if root then
-			VFX.shockwave(root.Position, 9, 0.6, Color3.fromRGB(150, 90, 255))
-			VFX.ring(CFrame.new(root.Position - Vector3.new(0, 2.6, 0)), 1, 9, 0.7, Color3.fromRGB(60, 230, 255), 0.3)
+			if mantle then
+				VFX.shockwave(root.Position, 9, 0.6, Color3.fromRGB(112, 52, 176))
+				VFX.ring(CFrame.new(root.Position - Vector3.new(0, 2.6, 0)), 1, 9, 0.7, Color3.fromRGB(48, 20, 72), 0.3)
+			else
+				VFX.shockwave(root.Position, 9, 0.6, Color3.fromRGB(150, 90, 255))
+				VFX.ring(CFrame.new(root.Position - Vector3.new(0, 2.6, 0)), 1, 9, 0.7, Color3.fromRGB(60, 230, 255), 0.3)
+			end
 		end
 		VFX.ignite(character)
 	end)
@@ -242,6 +250,58 @@ function events.DummyAttack(character, data)
 	AnimationController.play(character, if data and data.animation then data.animation else "Pulse1")
 end
 
+function events.Arrasto(character, _, mine)
+	bump(character)
+	AnimationController.play(character, "Arrasto")
+	VFX.gravityPull(character)
+	if mine then
+		HUD.flash("Arrasto")
+	end
+end
+
+function events.Cratera(character, _, mine)
+	bump(character)
+	AnimationController.play(character, "Cratera")
+	VFX.gravityCrater(character)
+	if mine then
+		HUD.flash("Cratera")
+		shake(1.1)
+	end
+end
+
+function events.Orbe(character, _, mine)
+	bump(character)
+	AnimationController.play(character, "Orbe")
+	VFX.gravityOrb(character)
+	if mine then
+		HUD.flash("Orbe")
+	end
+end
+
+function events.Colapso(character, _, mine)
+	bump(character)
+	AnimationController.play(character, "Colapso")
+	VFX.gravityCollapse(character)
+	if mine then
+		HUD.flash("Colapso")
+		shake(1.4)
+	end
+end
+
+function events.BlockStart(character, _, mine)
+	VFX.blockGuard(character)
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		VFX.landDust(root.Position - Vector3.new(0, 2.6, 0))
+	end
+	if mine then
+		HUD.flash("Block")
+	end
+end
+
+function events.BlockEnd(_character, _, _mine)
+end
+
 function events.Dash(character, _, mine)
 	bump(character)
 	AnimationController.play(character, "Dash")
@@ -250,6 +310,8 @@ function events.Dash(character, _, mine)
 	local root = character:FindFirstChild("HumanoidRootPart")
 	if root and root:IsA("BasePart") then
 		VFX.ring(CFrame.new(root.Position - Vector3.new(0, 2.6, 0)), 1, 5, 0.3, Color3.fromRGB(60, 230, 255), 0.25)
+		VFX.dashDust(root.Position - Vector3.new(0, 2.4, 0), -root.CFrame.LookVector)
+		VFX.scratch(root.Position, -root.CFrame.LookVector)
 	end
 	if mine then
 		HUD.flash("Dash")
@@ -305,7 +367,10 @@ local function press(ability: string)
 		blocking = true
 		send("BlockStart")
 	elseif (ATTACK_BRIDGES :: any)[ability] then
-		local info = (StyleConfig.Abilities :: any)[ability]
+		if activeStyle.Id ~= "PulsoAstral" then
+			return
+		end
+		local info = (activeStyle.Abilities :: any)[ability]
 		if info then HUD.cooldown(ability, info.cooldown) end
 		HUD.flash(ability)
 		sendAttackInput(ability, Enum.UserInputState.Begin)
@@ -389,12 +454,24 @@ function StyleController.start()
 	end
 	HUD.init({ press = press, release = release, action = action, move = setMove, jump = jump })
 	HUD.setQualityText(VFX.quality)
-	SelectionScreen.init(function()
-		send("Equip")
+	SelectionScreen.init(function(styleId: string)
+		send("Equip", styleId)
 	end)
 	AnimationController.start()
 
 	Remotes.get("Event").OnClientEvent:Connect(function(kind: string, character: Model?, data: any)
+		if kind == "Fracture" then
+			if data and typeof(data.position) == "Vector3" then
+				VFX.fracture(data.position, data.color)
+			end
+			return
+		end
+		if kind == "Crater" then
+			if data and typeof(data.position) == "Vector3" then
+				VFX.craterDust(data.position)
+			end
+			return
+		end
 		local handler = events[kind]
 		if handler and character then
 			handler(character, data, character == player.Character)
@@ -403,6 +480,9 @@ function StyleController.start()
 
 	Remotes.get("State").OnClientEvent:Connect(function(state)
 		equipped = state.equipped
+		if state.style then
+			activeStyle = StyleCatalog.get(state.style)
+		end
 		if state.reason and charging and not chargeConfirmed then
 			charging = false
 			HUD.charge(false)
@@ -426,9 +506,9 @@ function StyleController.start()
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
 			press("Pulse")
 		end
-		for _, ability in StyleConfig.Order do
-			local info = (StyleConfig.Abilities :: any)[ability]
-			if info.key == input.KeyCode or info.gamepadKey == input.KeyCode then
+		for _, ability in activeStyle.Order do
+			local info = (activeStyle.Abilities :: any)[ability]
+			if info and (info.key == input.KeyCode or info.gamepadKey == input.KeyCode) then
 				press(ability)
 			end
 		end
@@ -451,9 +531,9 @@ function StyleController.start()
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
 			release("Pulse")
 		end
-		for _, ability in StyleConfig.Order do
-			local info = (StyleConfig.Abilities :: any)[ability]
-			if info.key == input.KeyCode or info.gamepadKey == input.KeyCode then
+		for _, ability in activeStyle.Order do
+			local info = (activeStyle.Abilities :: any)[ability]
+			if info and (info.key == input.KeyCode or info.gamepadKey == input.KeyCode) then
 				release(ability)
 			end
 		end
@@ -467,7 +547,8 @@ function StyleController.start()
 			end
 		end
 		for character, destroy in auras do
-			if not character.Parent or not character:GetAttribute("PulsoEquipped") or not character:FindFirstChild("PulsoAstralGlove") then
+			if not character.Parent or not character:GetAttribute("PulsoEquipped")
+				or not (character:FindFirstChild("PulsoAstralGlove") or character:FindFirstChild("MantoNuloSkin")) then
 				destroy()
 				auras[character] = nil
 				if not character.Parent then
@@ -476,6 +557,25 @@ function StyleController.start()
 			end
 		end
 	end)
+
+	local function watchLand(character: Model)
+		local humanoid = character:WaitForChild("Humanoid", 5)
+		if not (humanoid and humanoid:IsA("Humanoid")) then
+			return
+		end
+		humanoid.StateChanged:Connect(function(_, new)
+			if new == Enum.HumanoidStateType.Landed or new == Enum.HumanoidStateType.Jumping then
+				local root = character:FindFirstChild("HumanoidRootPart")
+				if root and root:IsA("BasePart") then
+					VFX.landDust(root.Position - Vector3.new(0, 2.6, 0))
+				end
+			end
+		end)
+	end
+	player.CharacterAdded:Connect(watchLand)
+	if player.Character then
+		task.spawn(watchLand, player.Character)
+	end
 
 	send("Sync")
 end

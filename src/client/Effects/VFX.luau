@@ -66,15 +66,15 @@ end
 
 local function emitter(parent: Instance, color: Color3, size: number, life: number, speed: number, texture: string?): ParticleEmitter
 	local e = Instance.new("ParticleEmitter")
-	e.Texture = texture or EffectsConfig.Textures.Spark
+	e.Texture = texture or EffectsConfig.texture("Spark")
 	e.Color = sequence(color)
 	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size), NumberSequenceKeypoint.new(1, 0) })
 	e.Transparency = NumberSequence.new(0.1, 1)
 	e.Lifetime = NumberRange.new(life * 0.6, life)
 	e.Speed = NumberRange.new(speed * 0.4, speed)
 	e.SpreadAngle = Vector2.new(180, 180)
-	e.LightEmission = 1
-	e.LightInfluence = 0
+	e.LightEmission = 0.35
+	e.LightInfluence = 0.25
 	e.ZOffset = 1.4
 	e.Drag = 3
 	e.Rate = 0
@@ -84,7 +84,7 @@ local function emitter(parent: Instance, color: Color3, size: number, life: numb
 end
 
 local function dustEmitter(parent: Instance, color: Color3, size: number): ParticleEmitter
-	local e = emitter(parent, color, size, 0.55, 10, EffectsConfig.Textures.Smoke)
+	local e = emitter(parent, color, size, 0.55, 10, EffectsConfig.texture("Dirt"))
 	e.LightEmission = 0
 	e.LightInfluence = 0.6
 	e.Drag = 6
@@ -99,8 +99,80 @@ end
 
 function VFX.burst(position: Vector3, color: Color3, count: number, size: number, speed: number)
 	local holder = neon(Vector3.one * 0.1, CFrame.new(position), color, 1)
-	emitter(holder, color, size, 0.8, speed):Emit(math.ceil(count * q().particles))
+	emitter(holder, color, size, 0.8, speed, EffectsConfig.texture("Sparks")):Emit(math.ceil(count * q().particles))
+	emitter(holder, color, size * 0.7, 0.35, speed * 0.4, EffectsConfig.texture("Glow")):Emit(math.ceil(count * 0.25 * q().particles))
 	Debris:AddItem(holder, 1.2)
+end
+
+function VFX.fracture(position: Vector3, color: Color3?)
+	local tint = color or C.Concreto
+	local holder = neon(Vector3.one * 0.1, CFrame.new(position), tint, 1)
+	dustEmitter(holder, C.Poeira, 1.1):Emit(math.ceil(10 * q().particles))
+	emitter(holder, tint, 0.35, 0.45, 16, EffectsConfig.texture("Dirt")):Emit(math.ceil(8 * q().particles))
+	emitter(holder, C.Concreto, 1.3, 0.5, 5, EffectsConfig.texture("Smoke")):Emit(math.ceil(5 * q().particles))
+	local rng = Random.new()
+	for _ = 1, math.ceil(5 * q().particles) do
+		local chip = neon(Vector3.new(rng:NextNumber(0.12, 0.28), rng:NextNumber(0.08, 0.18), rng:NextNumber(0.14, 0.32)), CFrame.new(position), tint, 0.05)
+		chip.Material = Enum.Material.Concrete
+		local dest = position + rng:NextUnitVector() * rng:NextNumber(1.4, 3.6) + Vector3.new(0, rng:NextNumber(0.4, 1.6), 0)
+		TweenService:Create(chip, TweenInfo.new(0.42, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			CFrame = CFrame.new(dest) * CFrame.Angles(rng:NextNumber(), rng:NextNumber(), rng:NextNumber()),
+			Transparency = 1,
+		}):Play()
+		Debris:AddItem(chip, 0.45)
+	end
+	Debris:AddItem(holder, 1.1)
+end
+
+function VFX.dashDust(position: Vector3, direction: Vector3)
+	local holder = neon(Vector3.one * 0.1, CFrame.new(position), C.Poeira, 1)
+	local dust = dustEmitter(holder, C.Poeira, 0.9)
+	dust.EmissionDirection = Enum.NormalId.Front
+	dust.SpreadAngle = Vector2.new(28, 18)
+	holder.CFrame = CFrame.lookAt(position, position + direction)
+	dust:Emit(math.ceil(8 * q().particles))
+	emitter(holder, C.Concreto, 0.22, 0.28, 10, EffectsConfig.texture("Dirt")):Emit(math.ceil(5 * q().particles))
+	emitter(holder, C.Poeira, 0.7, 0.4, 4, EffectsConfig.texture("Smoke")):Emit(math.ceil(3 * q().particles))
+	Debris:AddItem(holder, 0.8)
+end
+
+function VFX.craterDust(position: Vector3)
+	local holder = neon(Vector3.one * 0.1, CFrame.new(position), C.Poeira, 1)
+	dustEmitter(holder, C.Poeira, 1.6):Emit(math.ceil(16 * q().particles))
+	emitter(holder, C.Concreto, 0.4, 0.4, 18, EffectsConfig.texture("Dirt")):Emit(math.ceil(12 * q().particles))
+	emitter(holder, C.Preto, 1.4, 0.35, 3, EffectsConfig.texture("Scorch")):Emit(math.ceil(4 * q().particles))
+	emitter(holder, C.Concreto, 1.8, 0.7, 4, EffectsConfig.texture("Smoke")):Emit(math.ceil(6 * q().particles))
+	Debris:AddItem(holder, 1.4)
+end
+
+function VFX.scratch(position: Vector3, direction: Vector3?)
+	local look = if direction and direction.Magnitude > 0.05 then direction.Unit else Vector3.new(0, 0, -1)
+	local floor = Vector3.new(position.X, position.Y - 2.4, position.Z)
+	for i = 1, 3 do
+		local mark = neon(Vector3.new(0.08, 0.04, 1.6 + i * 0.35), CFrame.lookAt(floor, floor + look) * CFrame.new((i - 2) * 0.22, 0, 0), C.Concreto, 0.15)
+		mark.Material = Enum.Material.Slate
+		TweenService:Create(mark, TweenInfo.new(1.4), { Transparency = 1 }):Play()
+		Debris:AddItem(mark, 1.5)
+	end
+end
+
+function VFX.blockGuard(character: Model)
+	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return
+	end
+	local origin = root.Position + root.CFrame.LookVector * 1.6 + Vector3.new(0, 0.4, 0)
+	local holder = neon(Vector3.one * 0.1, CFrame.new(origin), C.Poeira, 1)
+	emitter(holder, C.Faisca, 0.16, 0.14, 8, EffectsConfig.texture("Spark")):Emit(math.ceil(4 * q().particles))
+	dustEmitter(holder, C.Poeira, 0.55):Emit(math.ceil(4 * q().particles))
+	Debris:AddItem(holder, 0.45)
+end
+
+function VFX.landDust(position: Vector3)
+	local holder = neon(Vector3.one * 0.1, CFrame.new(position), C.Poeira, 1)
+	dustEmitter(holder, C.Poeira, 0.85):Emit(math.ceil(7 * q().particles))
+	emitter(holder, C.Concreto, 0.2, 0.28, 9, EffectsConfig.texture("Dirt")):Emit(math.ceil(5 * q().particles))
+	Debris:AddItem(holder, 0.7)
 end
 
 -- anel de segmentos; cf.UpVector é o eixo do anel
@@ -127,13 +199,13 @@ function VFX.ring(cf: CFrame, from: number, to: number, duration: number, color:
 	end)
 end
 
--- bolha com material ForceField: distorção estilizada
+-- disco baixo de impacto, sem bolha holografica
 function VFX.shockwave(position: Vector3, radius: number, duration: number, color: Color3)
-	local p = neon(Vector3.one, CFrame.new(position), color, 0.2)
-	p.Shape = Enum.PartType.Ball
-	p.Material = Enum.Material.ForceField
+	local p = neon(Vector3.new(0.2, radius * 0.15, radius * 0.15), CFrame.new(position) * CFrame.Angles(0, 0, math.rad(90)), color, 0.35)
+	p.Shape = Enum.PartType.Cylinder
+	p.Material = Enum.Material.SmoothPlastic
 	TweenService:Create(p, TweenInfo.new(duration, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
-		{ Size = Vector3.one * radius * 2, Transparency = 1 }):Play()
+		{ Size = Vector3.new(0.08, radius * 2, radius * 2), Transparency = 1 }):Play()
 	Debris:AddItem(p, duration + 0.1)
 end
 
@@ -143,12 +215,12 @@ function VFX.scribbles(position: Vector3, color: Color3, count: number, length: 
 	for i = 1, n do
 		local dir = Random.new():NextUnitVector()
 		local p = neon(Vector3.new(0.12, 0.12, length * 0.2), CFrame.lookAt(position, position + dir), if i % 2 == 0 then color else C.Branco)
-		TweenService:Create(p, TweenInfo.new(0.28, Enum.EasingStyle.Quad), {
-			CFrame = p.CFrame * CFrame.new(0, 0, -length),
-			Size = Vector3.new(0.02, 0.02, length),
+		TweenService:Create(p, TweenInfo.new(0.22, Enum.EasingStyle.Quad), {
+			CFrame = p.CFrame * CFrame.new(0, 0, -length * 0.7),
+			Size = Vector3.new(0.02, 0.02, length * 0.7),
 			Transparency = 1,
 		}):Play()
-		Debris:AddItem(p, 0.35)
+		Debris:AddItem(p, 0.28)
 	end
 end
 
@@ -233,8 +305,8 @@ function VFX.trail(character: Model, duration: number, limbName: string?)
 		t.Attachment0, t.Attachment1 = a0, a1
 		t.Color = sequence(color)
 		t.Transparency = NumberSequence.new(0.15, 1)
-		t.Lifetime = 0.18
-		t.LightEmission = 1
+		t.Lifetime = 0.12
+		t.LightEmission = 0.4
 		a0.Parent, a1.Parent, t.Parent = hand, hand, hand
 		task.delay(duration, function()
 			t.Enabled = false
@@ -259,10 +331,14 @@ function VFX.swing(character: Model, combo: number)
 	local at = origin + dir * 1.4 + root.CFrame.RightVector * side * 0.2
 	local holder = neon(Vector3.one * 0.1, CFrame.new(at), C.Poeira, 1)
 	dustEmitter(holder, C.Poeira, 0.7):Emit(math.ceil(6 * q().particles))
-	emitter(holder, C.Faisca, 0.18, 0.18, 12):Emit(math.ceil(5 * q().particles))
+	emitter(holder, C.Concreto, 0.22, 0.28, 10, EffectsConfig.texture("Dirt")):Emit(math.ceil(4 * q().particles))
+	emitter(holder, C.Faisca, 0.18, 0.18, 12, EffectsConfig.texture("Slash")):Emit(math.ceil(5 * q().particles))
 	Debris:AddItem(holder, 0.7)
+	VFX.scratch(root.Position, dir)
 	if combo == 4 then
 		VFX.ring(CFrame.new(root.Position - Vector3.new(0, 2.5, 0)), 1.4, 5.5, 0.22, C.Poeira, 0.18)
+		VFX.scratch(root.Position, dir)
+		VFX.landDust(root.Position - Vector3.new(0, 2.6, 0))
 	end
 end
 
@@ -289,6 +365,11 @@ end
 function VFX.hit(position: Vector3, kind: string, damage: number, blocked: boolean)
 	if blocked then
 		VFX.burst(position, C.Branco, 10, 0.28, 12)
+		local holder = neon(Vector3.one * 0.1, CFrame.new(position), C.Branco, 1)
+		emitter(holder, C.Branco, 0.22, 0.16, 10, EffectsConfig.texture("Spark")):Emit(math.ceil(6 * q().particles))
+		dustEmitter(holder, C.Poeira, 0.6):Emit(math.ceil(4 * q().particles))
+		VFX.scratch(position)
+		Debris:AddItem(holder, 0.5)
 		dmgNumber(position, `DEFENDIDO {damage}`, C.Branco, 16)
 		return
 	end
@@ -296,7 +377,27 @@ function VFX.hit(position: Vector3, kind: string, damage: number, blocked: boole
 		VFX.impactFrame(position)
 		VFX.burst(position, C.Vermelho, 18, 0.55, 20)
 		VFX.shockwave(position, 12, 0.35, C.Vermelho)
+		VFX.fracture(position, C.Concreto)
+		VFX.scratch(position)
+		VFX.landDust(position - Vector3.new(0, 2.2, 0))
 		dmgNumber(position, `FENDA NEGRA! {damage}`, C.Vermelho, 30)
+		return
+	end
+	local gravity = kind == "Arrasto" or kind == "Cratera" or kind == "Orbe" or kind == "Colapso" or kind == "ColapsoTick" or kind == "Destroco"
+	if gravity then
+		local holder = neon(Vector3.one * 0.1, CFrame.new(position), C.Violeta, 1)
+		emitter(holder, C.Violeta, 0.55, 0.4, 10, EffectsConfig.texture("Twirl")):Emit(math.ceil(10 * q().particles))
+		emitter(holder, C.Preto, 1.2, 0.28, 2, EffectsConfig.texture("Magic")):Emit(2)
+		emitter(holder, C.Violeta, 0.28, 0.22, 14, EffectsConfig.texture("Spark")):Emit(math.ceil(12 * q().particles))
+		dustEmitter(holder, C.Poeira, 0.9):Emit(math.ceil(6 * q().particles))
+		emitter(holder, C.Concreto, 0.24, 0.3, 12, EffectsConfig.texture("Dirt")):Emit(math.ceil(5 * q().particles))
+		Debris:AddItem(holder, 0.9)
+		VFX.ring(CFrame.new(position) * CFrame.Angles(math.rad(90), 0, 0), 0.3, 3.4, 0.22, C.Preto, 0.14)
+		if kind == "Destroco" or kind == "Cratera" or kind == "Colapso" then
+			VFX.fracture(position, C.Concreto)
+			VFX.scratch(position)
+		end
+		dmgNumber(position, tostring(damage), C.Violeta, 20)
 		return
 	end
 	local heavy = kind == "Pulse4" or kind == "Echo" or kind == "Upper" or kind == "Ender" or kind == "Extender" or kind == "Counter" or kind == "Starter"
@@ -304,10 +405,26 @@ function VFX.hit(position: Vector3, kind: string, damage: number, blocked: boole
 	local flash = emitter(holder, C.Branco, if heavy then 1.6 else 0.9, 0.08, 2)
 	flash.LightEmission = 1
 	flash:Emit(1)
-	emitter(holder, C.Faisca, if heavy then 0.32 else 0.2, 0.22, if heavy then 22 else 14):Emit(math.ceil((if heavy then 16 else 8) * q().particles))
+	emitter(holder, C.Faisca, if heavy then 0.32 else 0.2, 0.22, if heavy then 22 else 14, EffectsConfig.texture("Spark")):Emit(math.ceil((if heavy then 16 else 8) * q().particles))
+	emitter(holder, C.Branco, if heavy then 1.8 else 1.1, 0.16, 1, EffectsConfig.texture("Slash")):Emit(1)
+	dustEmitter(holder, C.Poeira, if heavy then 1.1 else 0.7):Emit(math.ceil((if heavy then 8 else 4) * q().particles))
+	emitter(holder, C.Concreto, 0.2, 0.3, 12, EffectsConfig.texture("Dirt")):Emit(math.ceil((if heavy then 7 else 3) * q().particles))
+	if not heavy then
+		VFX.scratch(position)
+	end
+	if heavy then
+		emitter(holder, C.Ambar, 1.1, 0.28, 4, EffectsConfig.texture("Scorch")):Emit(math.ceil(3 * q().particles))
+		VFX.scribbles(position, C.Poeira, 8, 4)
+		VFX.scratch(position)
+		local scorch = neon(Vector3.new(2.4, 0.05, 2.4), CFrame.new(position.X, position.Y - 2.35, position.Z), C.Preto, 0.25)
+		scorch.Material = Enum.Material.Slate
+		TweenService:Create(scorch, TweenInfo.new(2.2), { Transparency = 1 }):Play()
+		Debris:AddItem(scorch, 2.3)
+	end
 	task.delay(0.04, function()
 		if holder.Parent then
 			dustEmitter(holder, C.Poeira, if heavy then 1.3 else 0.8):Emit(math.ceil((if heavy then 10 else 5) * q().particles))
+			emitter(holder, C.Concreto, if heavy then 1.6 else 1.0, 0.45, 6, EffectsConfig.texture("ExplosionSmoke")):Emit(math.ceil((if heavy then 8 else 4) * q().particles))
 		end
 	end)
 	local light = Instance.new("PointLight")
@@ -388,7 +505,7 @@ local CORES = { "Nucleo", "Nucleo_E" }
 
 local function cores(character: Model): { BasePart }
 	local list: { BasePart } = {}
-	local glove = character:FindFirstChild("PulsoAstralGlove")
+	local glove = character:FindFirstChild("PulsoAstralGlove") or character:FindFirstChild("MantoNuloSkin")
 	for _, name in CORES do
 		local core = glove and glove:FindFirstChild(name)
 		if core and core:IsA("BasePart") then
@@ -399,9 +516,11 @@ local function cores(character: Model): { BasePart }
 end
 
 function VFX.ignite(character: Model)
+	local mantle = character:FindFirstChild("MantoNuloSkin") ~= nil
+	local tint = if mantle then C.Violeta else C.Ciano
 	for _, core in cores(character) do
-		VFX.burst(core.Position, C.Ciano, 24, 0.5, 9)
-		VFX.ring(core.CFrame * CFrame.Angles(0, 0, math.rad(90)), 0.2, 1.8, 0.45, C.Ciano, 0.1)
+		VFX.burst(core.Position, tint, 24, 0.5, 9)
+		VFX.ring(core.CFrame * CFrame.Angles(0, 0, math.rad(90)), 0.2, 1.8, 0.45, tint, 0.1)
 		local light = core:FindFirstChild("CoreLight") :: PointLight?
 		if light then
 			light.Brightness = 6
@@ -418,13 +537,14 @@ function VFX.aura(character: Model): (() -> ())?
 	end
 	local made: { Instance } = {}
 	for _, core in list do
-		local motes = emitter(core, C.Ciano, 0.22, 0.6, 1.2)
+		local mantle = character:FindFirstChild("MantoNuloSkin") ~= nil
+		local motes = emitter(core, if mantle then C.Violeta else C.Ciano, 0.22, 0.6, 1.2, EffectsConfig.texture(if mantle then "Twirl" else "Flare"))
 		motes.Rate = 10 * q().particles
-		motes.Acceleration = Vector3.new(0, 4, 0)
+		motes.Acceleration = Vector3.new(0, if mantle then -2 else 4, 0)
 		table.insert(made, motes)
-		local dark = emitter(core, C.Violeta, 0.35, 0.45, 0.8)
+		local dark = emitter(core, if mantle then C.Preto else C.Violeta, 0.35, 0.45, 0.8, EffectsConfig.texture(if mantle then "Magic" else "Spark"))
 		dark.Rate = q().ambient
-		dark.Acceleration = Vector3.new(0, 3, 0)
+		dark.Acceleration = Vector3.new(0, if mantle then -1 else 3, 0)
 		table.insert(made, dark)
 	end
 	return function()
@@ -432,6 +552,78 @@ function VFX.aura(character: Model): (() -> ())?
 			x:Destroy()
 		end
 	end
+end
+
+function VFX.gravityPull(character: Model)
+	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return
+	end
+	local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
+	look = if look.Magnitude > 0.01 then look.Unit else Vector3.new(0, 0, -1)
+	local origin = root.Position + look * 8 + Vector3.new(0, 1, 0)
+	VFX.burst(origin, C.Violeta, 22, 0.45, 10)
+	VFX.ring(CFrame.new(origin) * CFrame.Angles(0, 0, math.rad(90)), 4, 1.2, 0.35, C.Preto, 0.18)
+	VFX.fracture(origin, C.Concreto)
+	VFX.landDust(root.Position - Vector3.new(0, 2.6, 0) + look * 4)
+	for i = 1, math.ceil(10 * q().particles) do
+		local start = origin + Vector3.new(math.cos(i) * 6, (i % 3) - 1, math.sin(i) * 6)
+		local p = neon(Vector3.one * 0.28, CFrame.new(start), if i % 2 == 0 then C.Violeta else C.Preto, 0.1)
+		TweenService:Create(p, TweenInfo.new(0.32), { CFrame = CFrame.new(root.Position + look * 3), Transparency = 1 }):Play()
+		Debris:AddItem(p, 0.35)
+	end
+end
+
+function VFX.gravityCrater(character: Model)
+	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return
+	end
+	local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
+	look = if look.Magnitude > 0.01 then look.Unit else Vector3.new(0, 0, -1)
+	local origin = root.Position + look * 8
+	VFX.shockwave(origin, 14, 0.45, C.Violeta)
+	VFX.ring(CFrame.new(origin - Vector3.new(0, 2.6, 0)), 1, 14, 0.5, C.Preto, 0.28)
+	VFX.burst(origin, C.Poeira, 28, 0.9, 18)
+	VFX.craterDust(origin)
+	VFX.scratch(origin, look)
+end
+
+function VFX.gravityOrb(character: Model)
+	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return
+	end
+	local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
+	look = if look.Magnitude > 0.01 then look.Unit else Vector3.new(0, 0, -1)
+	local origin = root.Position + look * 3 + Vector3.new(0, 1.1, 0)
+	VFX.burst(origin, C.Violeta, 18, 0.4, 12)
+	VFX.ring(CFrame.new(origin) * CFrame.Angles(0, math.rad(90), 0), 0.4, 2.4, 0.28, C.Preto, 0.12)
+	VFX.landDust(root.Position - Vector3.new(0, 2.6, 0))
+	local holder = neon(Vector3.one * 0.1, CFrame.new(origin), C.Violeta, 1)
+	emitter(holder, C.Violeta, 0.7, 0.45, 2, EffectsConfig.texture("Twirl")):Emit(math.ceil(6 * q().particles))
+	emitter(holder, C.Preto, 0.9, 0.35, 1, EffectsConfig.texture("Magic")):Emit(2)
+	Debris:AddItem(holder, 0.8)
+end
+
+function VFX.gravityCollapse(character: Model)
+	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return
+	end
+	local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
+	look = if look.Magnitude > 0.01 then look.Unit else Vector3.new(0, 0, -1)
+	local origin = root.Position + look * 10 + Vector3.new(0, 12, 0)
+	VFX.burst(origin, C.Violeta, 28, 0.7, 14)
+	VFX.ring(CFrame.new(origin), 1, 8, 0.6, C.Preto, 0.22)
+	task.delay(3.2, function()
+		local ground = origin - Vector3.new(0, 12, 0)
+		VFX.shockwave(ground, 18, 0.55, C.Violeta)
+		VFX.ring(CFrame.new(ground - Vector3.new(0, 2.4, 0)), 2, 18, 0.55, C.Preto, 0.3)
+		VFX.burst(ground, C.Poeira, 36, 1.1, 22)
+		VFX.craterDust(ground)
+		VFX.scratch(ground, look)
+	end)
 end
 
 return VFX

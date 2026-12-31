@@ -440,12 +440,14 @@ function CombatCore.reactDummy(target: Model, knock: Vector3, stun: number?)
 end
 
 -- ============ Aplicar dano ============
-function CombatCore.applyHit(attacker: Model, target: Model, spec: { [string]: any }): (boolean, boolean, boolean)
+function CombatCore.applyHit(attacker: any, target: Model, spec: { [string]: any }): (boolean, boolean, boolean)
 	spec = CombatCore.fillSpec(spec)
-	local attackerRoot = CombatCore.rootOf(attacker)
+	local debrisAttack = typeof(attacker) == "Instance" and attacker:IsA("BasePart")
+	local attackerModel: Model? = if typeof(attacker) == "Instance" and attacker:IsA("Model") then attacker else nil
+	local attackerRoot = if attackerModel then CombatCore.rootOf(attackerModel) elseif debrisAttack then attacker else nil
 	local targetRoot = CombatCore.rootOf(target)
 	local humanoid = CombatCore.humanoidOf(target)
-	local attackingHumanoid = CombatCore.humanoidOf(attacker)
+	local attackingHumanoid = if attackerModel then CombatCore.humanoidOf(attackerModel) else nil
 	if not attackerRoot or not targetRoot or not humanoid or humanoid.Health <= 0
 		or (attackingHumanoid and attackingHumanoid.Health <= 0) then
 		return false, false, false
@@ -453,15 +455,15 @@ function CombatCore.applyHit(attacker: Model, target: Model, spec: { [string]: a
 	if not spec.ignoreForceField and target:FindFirstChildOfClass("ForceField") then
 		return false, false, false
 	end
-	if spec.checkCounter ~= false and CombatCore.tryCounter(attacker, target) then
+	if attackerModel and spec.checkCounter ~= false and CombatCore.tryCounter(attackerModel, target) then
 		return false, false, false
 	end
 
 	-- controle de acerto unico por golpe/alvo
-	if spec.kind and not spec.skipClaim then
-		if spec.step and not CombatCore.claimStep(attacker, target, spec.kind, spec.step) then
+	if attackerModel and spec.kind and not spec.skipClaim then
+		if spec.step and not CombatCore.claimStep(attackerModel, target, spec.kind, spec.step) then
 			return false, false, false
-		elseif not spec.step and not CombatCore.claimHit(attacker, target, spec.kind) then
+		elseif not spec.step and not CombatCore.claimHit(attackerModel, target, spec.kind) then
 			return false, false, false
 		end
 	end
@@ -470,7 +472,7 @@ function CombatCore.applyHit(attacker: Model, target: Model, spec: { [string]: a
 	direction = direction * Vector3.new(1, 0, 1)
 	direction = if direction.Magnitude > 0.01 then direction.Unit else Vector3.new(0, 0, -1)
 
-	local blocked = CombatCore.isBlockedByGuard(attacker, target, spec.blockDot)
+	local blocked = attackerModel ~= nil and CombatCore.isBlockedByGuard(attackerModel, target, spec.blockDot)
 		and spec.breakBlock ~= true and spec.ignoreBlock ~= true
 	local baseDamage = math.max(0, tonumber(spec.damage) or 0)
 	local damage = baseDamage * (if blocked then (spec.blockFactor or CombatDamage.BlockFactor) else 1)
@@ -510,13 +512,15 @@ function CombatCore.applyHit(attacker: Model, target: Model, spec: { [string]: a
 			elseif CombatCore.isDummy(target) then
 				CombatCore.reactDummy(target, Vector3.zero, spec.stun)
 			end
-			attacker:SetAttribute("UltimoAcertoEm", now())
+			if attackerModel then
+				attackerModel:SetAttribute("UltimoAcertoEm", now())
+			end
 		end
 	end
 
 	if spec.broadcast ~= false then
 		Remotes.get("Event"):FireAllClients("Hit", target, {
-			attacker = attacker,
+			attacker = attackerModel,
 			kind = spec.kind or spec.action or "Attack",
 			damage = math.floor(damage + 0.5),
 			blocked = blocked,

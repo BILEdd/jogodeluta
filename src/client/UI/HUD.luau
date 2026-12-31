@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local StyleConfig = require(Shared.Config.StyleConfig)
+local StyleCatalog = require(Shared.Config.StyleCatalog)
 local HudConfig = require(Shared.Config.HudConfig)
 
 local CL = HudConfig.Colors
@@ -32,6 +33,8 @@ local toast: Frame
 local toastText: TextLabel
 local panelEquip: TextButton? = nil
 local panelQuality: TextButton? = nil
+local panelInfo: TextLabel? = nil
+local hintLabel: TextLabel? = nil
 local chargeBar: Frame
 local chargeFill: Frame
 local comboCount: TextLabel
@@ -45,6 +48,8 @@ local chargeStart: number? = nil
 local energy = 100
 local energyStamp = 0
 local player = Players.LocalPlayer
+local activeStyle: any = StyleConfig
+local styleLabel: TextLabel? = nil
 
 local function make(class: string, props: { [string]: any }, parent: Instance): any
 	local inst = Instance.new(class)
@@ -115,7 +120,7 @@ local function keyBadge(parent: Instance, text: string, size: number)
 end
 
 local function tintFor(ability: string): Color3
-	local info = (StyleConfig.Abilities :: any)[ability]
+	local info = (activeStyle.Abilities :: any)[ability]
 	if info and info.color then
 		return info.color
 	end
@@ -123,7 +128,7 @@ local function tintFor(ability: string): Color3
 end
 
 local function skillDisplayName(ability: string): string
-	local info = (StyleConfig.Abilities :: any)[ability]
+	local info = (activeStyle.Abilities :: any)[ability]
 	if info and info.name then
 		local n = info.name
 		if TOUCH then
@@ -135,7 +140,7 @@ local function skillDisplayName(ability: string): string
 end
 
 local function createSkillSlot(parent: Frame, ability: string, keyName: string, x: number, width: number)
-	local info = (StyleConfig.Abilities :: any)[ability]
+	local info = (activeStyle.Abilities :: any)[ability]
 	local btn = make("TextButton", { Name = "Skill_" .. ability, Position = UDim2.fromOffset(x, 0), Size = UDim2.fromOffset(width, 56), BackgroundTransparency = 1, BorderSizePixel = 0, Text = "", AutoButtonColor = false, Active = true, Selectable = false, ZIndex = 10 }, parent)
 	local nameColor = if info then tintFor(ability) else CL.Suave
 	local nameLabel = label(btn, if info then skillDisplayName(ability) else "livre", if TOUCH then 17 else 21, nameColor, Enum.Font.GothamBold, { Position = UDim2.fromOffset(0, 0), Size = UDim2.new(1, -48, 1, 0), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Center, ZIndex = 11 })
@@ -234,6 +239,9 @@ function HUD.flash(ability: string)
 end
 
 function HUD.update(state: any)
+	if state.style then
+		HUD.setStyle(state.style)
+	end
 	if state.equipped ~= nil then
 		equipped = state.equipped == true
 	end
@@ -326,6 +334,26 @@ function HUD.isMenuOpen(): boolean
 	return menu ~= nil and (menu :: Frame).Visible
 end
 
+local function refreshStyleText()
+	if styleLabel then
+		styleLabel.Text = "Estilo: " .. tostring(activeStyle.Name or "Padrão")
+	end
+	if panelInfo then
+		local parts = {}
+		for _, key in (activeStyle.Order :: any) do
+			local inf = (activeStyle.Abilities :: any)[key]
+			if inf then
+				table.insert(parts, (if inf.keyName then inf.keyName else "?") .. ": " .. inf.name)
+			end
+		end
+		panelInfo.Text = table.concat(parts, "  -  ")
+	end
+	if hintLabel then
+		local extra = if activeStyle.Id == "MantoNulo" then "E: Orbe" else "E: Extender"
+		hintLabel.Text = "F: Defesa   Q: Esquiva   " .. extra .. "   Espaço: Pulo"
+	end
+end
+
 local function buildMenu(parent: Frame)
 	local box = make("Frame", { Name = "Menu", Size = UDim2.fromOffset(380, 330), Position = UDim2.fromOffset(24, 96), BackgroundColor3 = CL.Cartao, BackgroundTransparency = 0.06, BorderSizePixel = 0, Visible = false, ZIndex = 30 }, parent)
 	menu = box
@@ -365,15 +393,8 @@ local function buildMenu(parent: Frame)
 			callbacks.action("Demo")
 		end
 	end)
-	local info = label(box, "", 13, CL.Suave, Enum.Font.Gotham, { Position = UDim2.fromOffset(20, 270), Size = UDim2.fromOffset(340, 46), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, ZIndex = 31 })
-	local parts = {}
-	for _, key in (StyleConfig.Order :: any) do
-		local inf = (StyleConfig.Abilities :: any)[key]
-		if inf then
-			table.insert(parts, (if inf.keyName then inf.keyName else "?") .. ": " .. inf.name)
-		end
-	end
-	info.Text = table.concat(parts, "  -  ")
+	panelInfo = label(box, "", 13, CL.Suave, Enum.Font.Gotham, { Position = UDim2.fromOffset(20, 270), Size = UDim2.fromOffset(340, 46), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, ZIndex = 31 })
+	refreshStyleText()
 end
 
 local function buildJoystick(parent: Frame)
@@ -456,7 +477,7 @@ local function build(parent: Frame)
 	stage = make("Frame", { Name = "Stage", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Active = false }, root)
 	make("UIScale", { Scale = 1 }, stage)
 
-	label(stage, "Estilo: " .. tostring(StyleConfig.Name or "Padrão"), 17, CL.Texto, Enum.Font.GothamBold, { Position = UDim2.fromOffset(28, 88), Size = UDim2.fromOffset(320, 30), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Center, ZIndex = 2 })
+	styleLabel = label(stage, "Estilo: " .. tostring(activeStyle.Name or "Padrão"), 17, CL.Texto, Enum.Font.GothamBold, { Position = UDim2.fromOffset(28, 88), Size = UDim2.fromOffset(320, 30), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Center, ZIndex = 2 })
 	menuBtn = make("TextButton", { Name = "MenuBtn", Position = UDim2.fromOffset(22, 22), Size = UDim2.fromOffset(54, 54), BackgroundColor3 = CL.Placa, BackgroundTransparency = 0.05, BorderSizePixel = 0, Text = "MENU", TextColor3 = CL.Texto, TextSize = 18, Font = Enum.Font.GothamBlack, AutoButtonColor = false, ZIndex = 20 }, stage)
 	make("UICorner", { CornerRadius = UDim.new(0, 14) }, menuBtn)
 	menuBtn.Activated:Connect(function()
@@ -468,7 +489,7 @@ local function build(parent: Frame)
 	createCombatRow("Defesa", HudConfig.Combat.Defesa.keyName, HudConfig.Combat.Defesa.ability, 0)
 	createCombatRow("Esquiva", HudConfig.Combat.Esquiva.keyName, HudConfig.Combat.Esquiva.ability, 108)
 
-	local slots = HudConfig.buildSlots(StyleConfig)
+	local slots = HudConfig.buildSlots(activeStyle)
 	local hw = if TOUCH then 130 else 185
 	local gap = if TOUCH then 10 else 23
 	local total = 0
@@ -507,8 +528,9 @@ local function build(parent: Frame)
 		buildJoystick(stage)
 		buildJump(stage)
 	else
-		label(stage, "F: Defesa   Q: Esquiva   E: Extender   Espaço: Pulo", 14, CL.Suave, Enum.Font.GothamBold, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -26), Size = UDim2.fromOffset(520, 22), TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Center, ZIndex = 2 })
+		hintLabel = label(stage, "F: Defesa   Q: Esquiva   E: Extender   Espaço: Pulo", 14, CL.Suave, Enum.Font.GothamBold, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -26), Size = UDim2.fromOffset(520, 22), TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Center, ZIndex = 2 })
 	end
+	refreshStyleText()
 	fit()
 end
 
@@ -527,6 +549,9 @@ function HUD.init(handlers: any)
 	menu = nil
 	panelEquip = nil
 	panelQuality = nil
+	panelInfo = nil
+	hintLabel = nil
+	styleLabel = nil
 	joyTouchId = nil
 
 	gui = make("ScreenGui", { Name = "PulsoHUD", ResetOnSpawn = false, IgnoreGuiInset = true, ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets, DisplayOrder = 8, Enabled = true }, playerGui)
@@ -538,9 +563,12 @@ function HUD.init(handlers: any)
 				return
 			end
 			local now = workspace:GetServerTimeNow()
-			local currentEnergy = math.min(StyleConfig.EnergyMax, energy + (now - energyStamp) * StyleConfig.EnergyRegen)
+			local currentEnergy = math.min(activeStyle.EnergyMax or StyleConfig.EnergyMax, energy + (now - energyStamp) * (activeStyle.EnergyRegen or StyleConfig.EnergyRegen))
 			for ability, slot in skillSlots do
-				local info = (StyleConfig.Abilities :: any)[ability]
+				local info = (activeStyle.Abilities :: any)[ability]
+				if not info then
+					continue
+				end
 				local remaining = (slot.cooldownUntil or 0) - now
 				local cooling = remaining > 0.05
 				local hasEnergy = currentEnergy >= (info.cost or 0)
@@ -557,6 +585,43 @@ function HUD.init(handlers: any)
 			warn("[PulsoHUD] " .. tostring(err))
 		end
 	end)
+end
+
+function HUD.setStyle(styleId: string?)
+	local nextStyle = StyleCatalog.get(styleId)
+	if nextStyle == activeStyle and stage and stage:FindFirstChild("CombatHotbar") then
+		return
+	end
+	activeStyle = nextStyle
+	refreshStyleText()
+	if not stage then
+		return
+	end
+	local old = stage:FindFirstChild("CombatHotbar")
+	if old then
+		old:Destroy()
+	end
+	skillSlots = {}
+	local slots = HudConfig.buildSlots(activeStyle)
+	local hw = if TOUCH then 130 else 185
+	local gap = if TOUCH then 10 else 23
+	local total = 0
+	for i = 1, #slots do
+		total += hw
+		if i < #slots then
+			total += gap
+		end
+	end
+	local bar = make("Frame", { Name = "CombatHotbar", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, if TOUCH then -128 else -118), Size = UDim2.fromOffset(total, 56), BackgroundTransparency = 1, Active = false, ZIndex = 10 }, stage)
+	local x = 0
+	for i, slotData in slots do
+		createSkillSlot(bar, slotData.ability, slotData.keyName, x, hw)
+		x += hw
+		if i < #slots then
+			make("Frame", { Name = "SlotDivider", Position = UDim2.fromOffset(x + math.floor(gap / 2), 8), Size = UDim2.fromOffset(1, 40), BackgroundColor3 = CL.Suave, BackgroundTransparency = 0.35, BorderSizePixel = 0, Active = false, ZIndex = 11 }, bar)
+			x += gap
+		end
+	end
 end
 
 return HUD

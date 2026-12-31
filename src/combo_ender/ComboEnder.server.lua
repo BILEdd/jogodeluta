@@ -216,6 +216,7 @@ evento.OnServerEvent:Connect(function(plr, acao, dir)
 	local rapido = ultimo ~= nil and agora() - ultimo <= C.JanelaCombo
 	if not vivo(char) or ativos[plr] or char:GetAttribute("Atordoado") or char:GetAttribute("ExtensorAtivo")
 		or (recargas[plr] or 0) > agora() or (C.ExigeCombo and not rapido)
+		or char:GetAttribute("FightStyle") ~= "PulsoAstral"
 		or not (dir.Magnitude > 0.1 and dir.Magnitude < 1e4) then
 		return evento:FireClient(plr, "Recusado")
 	end

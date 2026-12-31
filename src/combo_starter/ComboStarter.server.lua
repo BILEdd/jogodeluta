@@ -234,6 +234,7 @@ evento.OnServerEvent:Connect(function(plr, acao, dir)
 	local char = plr.Character
 	if not vivo(char) or ativos[plr] or char:GetAttribute("Atordoado") or char:GetAttribute("ExtensorAtivo")
 		or char:GetAttribute("EnderAtivo") or (recargas[plr] or 0) > agora()
+		or char:GetAttribute("FightStyle") ~= "PulsoAstral"
 		or not (dir.Magnitude > 0.1 and dir.Magnitude < 1e4) then
 		return evento:FireClient(plr, "Recusado")
 	end
