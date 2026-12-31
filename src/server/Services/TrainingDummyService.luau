@@ -2,11 +2,11 @@
 -- NPC de treino: fica no ponto, executa golpes no ar e ataca jogadores próximos.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local ServerStorage = game:GetService("ServerStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local StyleConfig = require(Shared.Config.StyleConfig)
 local Remotes = require(Shared.Remotes.PulsoRemotes)
+local CombatResolver = require(script.Parent.CombatResolver)
 
 local TrainingDummyService = {}
 local started = false
@@ -76,21 +76,12 @@ local function strike(model: Model, target: Model, targetRoot: BasePart)
 		local facing = root.CFrame.LookVector:Dot((currentRoot.Position - root.Position).Unit)
 		if facing < 0.45 then return end
 
-		local counter = ServerStorage:FindFirstChild("TentarContraAtaque")
-		if counter and counter:IsA("BindableFunction") then
-			local ok, intercepted = pcall(function()
-				return counter:Invoke(model, target)
-			end)
-			if ok and intercepted == true then return end
-			if not ok then warn("[TrainingDummy] Counter: " .. tostring(intercepted)) end
-		end
-
-		humanoid:TakeDamage(8)
-		target:SetAttribute("StunUntil", workspace:GetServerTimeNow() + 0.35)
-		local knock = direction * 12 + Vector3.new(0, 3, 0)
-		currentRoot.AssemblyLinearVelocity += knock
-		Remotes.get("Event"):FireAllClients("Hit", target, {
-			attacker = model, kind = "NPC", damage = 8, blocked = false, knock = knock,
+		CombatResolver.applyHit(model, target, {
+			damage = 8,
+			stun = 0.35,
+			knockback = 12,
+			lift = 3,
+			kind = "NPC",
 		})
 	end)
 end
