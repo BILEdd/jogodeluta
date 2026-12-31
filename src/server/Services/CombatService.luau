@@ -2,12 +2,11 @@
 -- Autoridade do combate: entrada, combo, bloqueio, dash, recargas e hitboxes.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local CollectionService = game:GetService("CollectionService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CombatConfig = require(Shared.Config.CombatConfig)
 local StyleService = require(script.Parent.StyleService)
-local DummyService = require(script.Parent.DummyService)
+local CombatResolver = require(script.Parent.CombatResolver)
 local Remotes = require(Shared.Remotes.PulsoRemotes)
 
 type State = {
@@ -116,42 +115,28 @@ local function applyHit(player: Player, spec: { [string]: any }, actionName: str
 	local character, _, root = alive(player)
 	if not (character and root) then return end
 
-	local params = OverlapParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { character }
-
-	local parts: { BasePart }
+	local hitSpec = {
+		damage = spec.damage or 4,
+		stun = spec.stun or 0.22,
+		knockback = spec.launch or 0,
+		lift = spec.lift or 0,
+		kind = actionName,
+		blockFactor = CombatConfig.Block.DamageFactor or 0.2,
+		breakBlock = spec.breaksBlock == true,
+	}
+	local queryOptions = {
+		maxVertical = 6,
+		lineOfSight = true,
+		direction = root.CFrame.LookVector,
+		minDot = spec.cone or 0.0,
+	}
 	if spec.radius then
-		parts = workspace:GetPartBoundsInRadius(root.Position, spec.radius, params)
+		CombatResolver.resolveRadius(character, root.Position, spec.radius, hitSpec, queryOptions)
 	else
 		local range = spec.range or 5
 		local box = root.CFrame * CFrame.new(0, spec.y or 0, -(range * 0.5 + 1.1))
-		parts = workspace:GetPartBoundsInBox(box, Vector3.new(spec.width or 4.5, spec.height or 4.5, range), params)
-	end
-
-	local seen: { [Model]: boolean } = {}
-	for _, part in parts do
-		local target = part:FindFirstAncestorOfClass("Model")
-		if target and target ~= character and not seen[target] then
-			local humanoid = target:FindFirstChildOfClass("Humanoid")
-			local targetRoot = target:FindFirstChild("HumanoidRootPart")
-			if humanoid and humanoid.Health > 0 and targetRoot and targetRoot:IsA("BasePart") then
-				seen[target] = true
-				if CollectionService:HasTag(target, "PulsoDummy") then
-					DummyService.hit(player, spec.damage or 4, root.CFrame.LookVector * (spec.launch or 8) + Vector3.new(0, spec.lift or 0, 0))
-				elseif target:GetAttribute("CombatBlocking") == true and isBlockingFacing(targetRoot, root.Position) then
-					broadcast("Blocked", target, { source = character, action = actionName })
-				else
-					humanoid:TakeDamage(spec.damage or 4)
-					target:SetAttribute("CombatLastHitAt", now())
-					applyHitstun(target, humanoid, spec.stun or 0.22)
-					broadcast("Hit", target, { source = character, action = actionName })
-					if spec.launch and spec.launch > 0 then
-						targetRoot.AssemblyLinearVelocity += root.CFrame.LookVector * spec.launch + Vector3.new(0, spec.lift or 0, 0)
-					end
-				end
-			end
-		end
+		local size = Vector3.new(spec.width or 4.5, spec.height or 4.5, range)
+		CombatResolver.resolveArea(character, box, size, hitSpec, queryOptions)
 	end
 end
 
