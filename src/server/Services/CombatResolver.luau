@@ -192,6 +192,27 @@ function CombatResolver.tryCounter(attacker: Model, target: Model): boolean
 	return intercepted == true
 end
 
+function CombatResolver.isBlockedByGuard(attacker: Model, target: Model, blockDot: number?): boolean
+	local attackerRoot = rootOf(attacker)
+	local targetRoot = rootOf(target)
+	if not attackerRoot or not targetRoot then return false end
+	local blocking = target:GetAttribute("CombatBlocking") == true or target:GetAttribute("Blocking") == true
+	if not blocking then return false end
+	local towardAttacker = attackerRoot.Position - targetRoot.Position
+	return towardAttacker.Magnitude < 0.01
+		or targetRoot.CFrame.LookVector:Dot(towardAttacker.Unit) >= (blockDot or 0.2)
+end
+
+function CombatResolver.reportBlocked(attacker: Model, target: Model, kind: string)
+	Remotes.get("Event"):FireAllClients("Hit", target, {
+		attacker = attacker,
+		kind = kind,
+		damage = 0,
+		blocked = true,
+		knock = Vector3.zero,
+	})
+end
+
 function CombatResolver.applyHit(attacker: Model, target: Model, spec: { [string]: any }): (boolean, boolean, boolean)
 	local attackerRoot = rootOf(attacker)
 	local targetRoot = rootOf(target)
@@ -209,11 +230,8 @@ function CombatResolver.applyHit(attacker: Model, target: Model, spec: { [string
 	direction = if direction.Magnitude > 0.01 then direction.Unit else Vector3.new(0, 0, -1)
 
 	local isTrainingDummy = CollectionService:HasTag(target, "PulsoDummy")
-	local blocking = target:GetAttribute("CombatBlocking") == true or target:GetAttribute("Blocking") == true
-	local towardAttacker = attackerRoot.Position - targetRoot.Position
-	local facesAttacker = towardAttacker.Magnitude < 0.01
-		or targetRoot.CFrame.LookVector:Dot(towardAttacker.Unit) >= (spec.blockDot or 0.2)
-	local blocked = blocking and facesAttacker and spec.breakBlock ~= true and spec.ignoreBlock ~= true
+	local blocked = CombatResolver.isBlockedByGuard(attacker, target, spec.blockDot)
+		and spec.breakBlock ~= true and spec.ignoreBlock ~= true
 	local baseDamage = math.max(0, tonumber(spec.damage) or 0)
 	local damage = baseDamage * (if blocked then (spec.blockFactor or 0.2) else 1)
 	local knockout = humanoid.Health - damage <= 0
