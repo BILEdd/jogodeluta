@@ -54,6 +54,7 @@ local function validTarget(attacker: Model, target: Model, opts: { [string]: any
 		return false
 	end
 	if opts.playersOnly and not targetPlayer then return false end
+	if targetPlayer and opts.allowPlayers == false then return false end
 	if opts.excludeDummies and CollectionService:HasTag(target, "PulsoDummy") then return false end
 
 	local delta = targetRoot.Position - attackerRoot.Position
@@ -234,6 +235,16 @@ end
 
 function CombatResolver.resolveArea(attacker: Model, boxCFrame: CFrame, boxSize: Vector3, spec: { [string]: any }, opts: { [string]: any }?): number
 	local targets = CombatResolver.queryBox(attacker, boxCFrame, boxSize, opts)
+	local hits = 0
+	for _, target in targets do
+		local applied = CombatResolver.applyHit(attacker, target, spec)
+		if applied then hits += 1 end
+	end
+	return hits
+end
+
+function CombatResolver.resolveRadius(attacker: Model, origin: Vector3, radius: number, spec: { [string]: any }, opts: { [string]: any }?): number
+	local targets = CombatResolver.queryRadius(attacker, origin, radius, opts)
 	local hits = 0
 	for _, target in targets do
 		local applied = CombatResolver.applyHit(attacker, target, spec)
