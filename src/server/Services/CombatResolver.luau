@@ -281,6 +281,14 @@ end
 
 -- Lançador compartilhado: arco, gravidade, colisão com parede, suspensão e limpeza
 -- são parâmetros, não cópias de física espalhadas pelos scripts de cada técnica.
+local function fireLaunchEvent(opts: { [string]: any }, eventName: string, ...)
+	local eventRemote = opts.remote
+	if not (eventRemote and eventRemote:IsA("RemoteEvent")) then
+		eventRemote = Remotes.get("Event")
+	end
+	eventRemote:FireAllClients(eventName, ...)
+end
+
 function CombatResolver.launch(target: Model, attacker: Model, direction: Vector3, opts: { [string]: any }): number
 	local humanoid = humanoidOf(target)
 	local root = rootOf(target)
@@ -345,14 +353,14 @@ function CombatResolver.launch(target: Model, attacker: Model, direction: Vector
 				if wall and wall.Instance.CanCollide and math.abs(wall.Normal.Y) < 0.5 then
 					bounced = true
 					currentVelocity = wall.Normal * opts.wallBounce + Vector3.yAxis * (opts.wallUp or 14)
-					if opts.wallEvent then Remotes.get("Event"):FireAllClients(opts.wallEvent, wall.Position, wall.Normal) end
+					if opts.wallEvent then fireLaunchEvent(opts, opts.wallEvent, wall.Position, wall.Normal) end
 				end
 			end
 			velocity.VectorVelocity = currentVelocity
 		end
 		if target:GetAttribute("ExtensorSeq") ~= seq or not velocity.Parent then return end
 
-		if opts.landEvent then Remotes.get("Event"):FireAllClients(opts.landEvent, target) end
+		if opts.landEvent then fireLaunchEvent(opts, opts.landEvent, target) end
 		local hoverStart = os.clock()
 		while target:GetAttribute("ExtensorSeq") == seq and velocity.Parent and os.clock() - hoverStart < (opts.hoverDuration or 0) do
 			local elapsed = os.clock() - hoverStart
