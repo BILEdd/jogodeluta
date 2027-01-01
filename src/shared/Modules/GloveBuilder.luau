@@ -46,14 +46,18 @@ local function useMeshes(): boolean
 	return false
 end
 
-local function style(part: BasePart, name: string, mat: string)
-	local glow = mat == "Ciano" or mat == "Violeta"
+local function style(part: BasePart, name: string, mat: string, preserveAppearance: boolean)
 	part.Name = name
-	part.Color = (EffectsConfig.Colors :: any)[mat]
-	part.Material = if glow then Enum.Material.Neon
-		elseif mat == "Couro" or mat == "Faixa" then Enum.Material.Fabric
-		else Enum.Material.Metal
-	part.Reflectance = if mat == "Ouro" then 0.18 else 0
+	-- MeshParts importadas do FBX mantêm a aparência/material do modelo-fonte.
+	-- O fallback procedural continua recebendo o estilo definido em EffectsConfig.
+	if not preserveAppearance then
+		local glow = mat == "Ciano" or mat == "Violeta"
+		part.Color = (EffectsConfig.Colors :: any)[mat]
+		part.Material = if glow then Enum.Material.Neon
+			elseif mat == "Couro" or mat == "Faixa" then Enum.Material.Fabric
+			else Enum.Material.Metal
+		part.Reflectance = if mat == "Ouro" then 0.18 else 0
+	end
 	part.Anchored = false
 	part.CanCollide = false
 	part.CanQuery = false
@@ -78,7 +82,7 @@ local function makePart(d: any, scale: number, mesh: boolean): (BasePart, CFrame
 		part = p
 		offset *= CFrame.Angles(math.rad(d.rot.X), math.rad(d.rot.Y), math.rad(d.rot.Z))
 	end
-	style(part, d.name, d.mat)
+	style(part, d.name, d.mat, mesh)
 	return part, offset
 end
 
