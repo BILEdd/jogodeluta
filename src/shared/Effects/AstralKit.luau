@@ -514,24 +514,31 @@ function Kit.highlight(model: Instance, color: Color3, duration: number)
 	Debris:AddItem(h, duration)
 end
 
-function Kit.trail(limb: Instance?, duration: number, color: Color3, span: number)
-	if not (limb and limb:IsA("BasePart")) then
+function Kit.trail(limbPart: Instance?, duration: number, color: Color3, span: number)
+	if not (limbPart and limbPart:IsA("BasePart")) then
 		return
 	end
-	for i, layer in { { Kit.Branco, span * 0.32, 0.11 }, { color, span, 0.2 } } do
+	local layers = {
+		{ Kit.Profundo, span * 1.08, 0.22, "Trail", 0.58, 0.12 },
+		{ color, span, 0.17, "Slash", 0.12, 1 },
+		{ Kit.Branco, span * 0.24, 0.075, "Trail", 0.02, 1 },
+	}
+	for _, layer in layers do
 		local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
-		a0.Position, a1.Position = Vector3.new(0, 0, -(layer[2] :: number)), Vector3.new(0, 0, layer[2] :: number)
+		a0.Position = Vector3.new(0, 0, -(layer[2] :: number))
+		a1.Position = Vector3.new(0, 0, layer[2] :: number)
 		local t = Instance.new("Trail")
 		t.Attachment0, t.Attachment1 = a0, a1
-		t.Texture = EffectsConfig.texture(if i == 1 then "Trail" else "Slash")
+		t.Texture = EffectsConfig.texture(layer[4] :: string)
 		t.TextureMode = Enum.TextureMode.Stretch
-		t.Color = ColorSequence.new(layer[1] :: Color3, color)
-		t.Transparency = NumberSequence.new(if i == 1 then 0.02 else 0.22, 1)
+		t.Color = ColorSequence.new(layer[1] :: Color3)
+		t.Transparency = NumberSequence.new(layer[5] :: number, 1)
 		t.WidthScale = NumberSequence.new(1, 0)
 		t.Lifetime = layer[3] :: number
-		t.LightEmission, t.LightInfluence = 1, 0
+		t.LightEmission = layer[6] :: number
+		t.LightInfluence = 0
 		t.FaceCamera = true
-		a0.Parent, a1.Parent, t.Parent = limb, limb, limb
+		a0.Parent, a1.Parent, t.Parent = limbPart, limbPart, limbPart
 		task.delay(duration, function()
 			if t.Parent then
 				t.Enabled = false
@@ -541,15 +548,15 @@ function Kit.trail(limb: Instance?, duration: number, color: Color3, span: numbe
 			Debris:AddItem(x, duration + 0.35)
 		end
 	end
-	local aura = emitter(limb, "Flare", color, span * 0.55, 0.16, 0.4, 40)
-	aura.Rate = 28
+	local aura = emitter(limbPart, "Flare", color, span * 0.42, 0.14, 0.35, 36)
+	aura.Rate = 18
 	aura.LockedToPart = true
 	task.delay(duration, function()
 		if aura.Parent then
 			aura.Enabled = false
 		end
 	end)
-	Debris:AddItem(aura, duration + 0.2)
+	Debris:AddItem(aura, duration + 0.18)
 end
 
 local function limb(character: Model, name: string): BasePart?
@@ -623,89 +630,54 @@ function Kit.comboPrep(character: Model, combo: number)
 	if not member then
 		return
 	end
-	if combo == 1 then
-		local prep = weldPrep(member, Kit.Ciano)
-		if not prep then
-			return
-		end
-		local gather = emitter(prep, "Flare", Kit.Ciano, 0.28, 0.12, 0.12, 18)
-		gather.LockedToPart = true
-		gather.Shape = Enum.ParticleEmitterShape.Sphere
-		gather.ShapeInOut = Enum.ParticleEmitterShapeInOut.Inward
-		gather:Emit(4)
-		local glow = emitter(prep, "Glow", Kit.Ciano, 0.32, 0.1, 0.08, 180)
-		glow.LockedToPart = true
-		glow:Emit(1)
-		give(prep, 0.16)
-	elseif combo == 2 then
-		local prep = weldPrep(member, Kit.Violeta)
-		if not prep then
-			return
-		end
-		local gather = emitter(prep, "Twirl", Kit.Violeta, 0.46, 0.14, 0.1, 28)
-		gather.LockedToPart = true
-		gather.RotSpeed = NumberRange.new(-90, 90)
-		gather.Shape = Enum.ParticleEmitterShape.Sphere
-		gather.ShapeInOut = Enum.ParticleEmitterShapeInOut.Inward
-		gather:Emit(5)
-		local glow = emitter(prep, "Glow", Kit.Violeta, 0.4, 0.12, 0.08, 180)
-		glow.LockedToPart = true
-		glow:Emit(1)
-		give(prep, 0.18)
-	elseif combo == 3 then
-		local prep = weldPrep(member, Kit.Ciano)
-		if not prep then
-			return
-		end
-		local gather = emitter(prep, "Claw", Kit.Ciano, 0.62, 0.16, 0.12, 22)
-		gather.LockedToPart = true
-		gather.Shape = Enum.ParticleEmitterShape.Sphere
-		gather.ShapeInOut = Enum.ParticleEmitterShapeInOut.Inward
-		gather:Emit(4)
-		local swirl = emitter(prep, "Twirl", Kit.Ciano, 0.5, 0.14, 0.1, 40)
-		swirl.LockedToPart = true
-		swirl.RotSpeed = NumberRange.new(70, 120)
-		swirl:Emit(2)
-		give(prep, 0.2)
-	else
-		local prep = weldPrep(member, Kit.Violeta)
-		if not prep then
-			return
-		end
-		local gather = emitter(prep, "Twirl", Kit.Violeta, 0.7, 0.18, 0.12, 30)
-		gather.LockedToPart = true
-		gather.RotSpeed = NumberRange.new(-140, 140)
-		gather.Shape = Enum.ParticleEmitterShape.Sphere
-		gather.ShapeInOut = Enum.ParticleEmitterShapeInOut.Inward
-		gather:Emit(6)
-		local gold = emitter(prep, "Star", Kit.Ouro, 0.28, 0.12, 0.2, 40)
-		gold.LockedToPart = true
-		gold:Emit(2)
-		give(prep, 0.22)
+	local tint = if combo == 2 or combo == 4 then Kit.Violeta else Kit.Ciano
+	local texture = if combo == 3 then "Claw" elseif combo == 2 or combo == 4 then "Twirl" else "Flare"
+	local prep = weldPrep(member, tint)
+	if not prep then
+		return
 	end
+
+	-- A energia fecha sobre o punho antes de abrir o golpe.
+	local gather = emitter(prep, texture, tint, 0.34 + combo * 0.07, 0.14, 0.12, 24)
+	gather.LockedToPart = true
+	gather.Shape = Enum.ParticleEmitterShape.Sphere
+	gather.ShapeInOut = Enum.ParticleEmitterShapeInOut.Inward
+	gather.RotSpeed = NumberRange.new(-100 - combo * 12, 100 + combo * 12)
+	gather:Emit(qty(3 + combo))
+
+	local shadow = emitter(prep, "Twirl", Kit.Profundo, 0.36 + combo * 0.06, 0.16, 0.08, 32)
+	shadow.LightEmission = 0
+	shadow.LockedToPart = true
+	shadow.RotSpeed = NumberRange.new(110, 170)
+	shadow:Emit(qty(2 + math.floor(combo / 2)))
+
+	local core = emitter(prep, "Star", Kit.Branco, 0.16 + combo * 0.025, 0.1, 0.05, 180)
+	core.LockedToPart = true
+	core:Emit(qty(if combo == 4 then 3 else 1))
+	give(prep, 0.16 + combo * 0.015)
 end
 
 function Kit.comboTrail(character: Model, combo: number, duration: number)
 	local member = limb(character, ARMS[combo] or "RightHand")
 	if combo == 1 then
-		Kit.trail(member, duration, Kit.Ciano, 0.42)
+		Kit.trail(member, duration, Kit.Ciano, 0.44)
 	elseif combo == 2 then
-		Kit.trail(member, duration, Kit.Violeta, 0.68)
-		Kit.trail(member, duration * 0.85, Kit.Branco, 0.28)
+		Kit.trail(member, duration, Kit.Violeta, 0.58)
 	elseif combo == 3 then
-		Kit.trail(member, duration, Kit.Ciano, 0.92)
-		if member then
-			local claw = emitter(member, "Claw", Kit.Ciano, 0.55, 0.14, 0.3, 24)
-			claw.Rate = 18
-			claw.LockedToPart = true
-			task.delay(duration, function()
-				claw.Enabled = false
-			end)
-			Debris:AddItem(claw, duration + 0.2)
-		end
+		Kit.trail(member, duration, Kit.Ciano, 0.78)
+		Kit.trail(member, duration * 0.8, Kit.Violeta, 0.3)
 	else
-		Kit.trail(member, duration, Kit.Violeta, 1.12)
+		Kit.trail(member, duration, Kit.Violeta, 0.96)
 		Kit.trail(member, duration, Kit.Ciano, 0.48)
+		if member then
+			local embers = emitter(member, "Star", Kit.Ouro, 0.14, 0.16, 1.2, 30)
+			embers.Rate = 8
+			embers.LockedToPart = true
+			task.delay(duration, function()
+				embers.Enabled = false
+			end)
+			Debris:AddItem(embers, duration + 0.2)
+		end
 	end
 end
 
@@ -716,68 +688,119 @@ function Kit.comboSwing(character: Model, combo: number)
 	if not (root and member) then
 		return
 	end
-	local look, up, right = root.CFrame.LookVector, Vector3.yAxis, root.CFrame.RightVector
-	local at = member.Position + look * 0.7
+	local look = unit(root.CFrame.LookVector)
+	local right = root.CFrame.RightVector
+	local at = member.Position + look * 0.65
+	local slash = CFrame.lookAt(at, at + look)
+
 	if combo == 1 then
-		Kit.shards(at, look, 0.08, 3, 1.15, Kit.Ciano, 0.09)
-		Kit.sparks(at, "Muzzle", Kit.Ciano, 1, 0.42, 2, 0.08)
+		Kit.crescent(slash, 0.92, 0.2, 0.1, Kit.Ciano, 0.24)
+		Kit.shards(at, look, 0.08, 3, 0.9, Kit.Ciano, 0.09)
+		Kit.sparks(at, "Muzzle", Kit.Branco, 2, 0.2, 6, 0.08)
 	elseif combo == 2 then
-		Kit.shards(at, look, 0.04, 4, 1.8, Kit.Violeta, 0.1)
-		Kit.sparks(at, "Trace", Kit.Branco, 2, 0.28, 8, 0.08)
+		Kit.crescent(slash * CFrame.Angles(0, 0, -0.22), 1.25, 0.25, 0.12, Kit.Violeta, -0.36)
+		Kit.shards(at, look, 0.06, 4, 1.3, Kit.Violeta, 0.1)
+		Kit.sparks(at, "Trace", Kit.Branco, 3, 0.22, 9, 0.08)
 	elseif combo == 3 then
-		Kit.shards(at, look + right * 0.4, 0.18, 3, 1.15, Kit.Ciano, 0.1)
-		Kit.sparks(at, "Claw", Kit.Ciano, 1, 0.55, 2, 0.09)
+		Kit.crescent(slash * CFrame.Angles(0, 0, 0.38), 1.5, 0.34, 0.14, Kit.Ciano, 0.5)
+		Kit.crescent(slash * CFrame.Angles(0, 0, -0.3), 1.05, 0.14, 0.1, Kit.Violeta, -0.34)
+		Kit.shards(at, look + right * 0.28, 0.14, 5, 1.35, Kit.Ciano, 0.11)
+		Kit.sparks(at, "Claw", Kit.Branco, 2, 0.3, 8, 0.09)
 	else
-		Kit.shards(member.Position, look + up * 0.25, 0.2, 3, 1.2, Kit.Violeta, 0.1)
-		Kit.sparks(member.Position, "Twirl", Kit.Violeta, 1, 0.45, 1.5, 0.09)
+		Kit.crescent(slash * CFrame.Angles(0, 0, 0.18), 2.0, 0.46, 0.16, Kit.Violeta, 0.55)
+		Kit.crescent(slash * CFrame.Angles(0, 0, -0.26), 1.55, 0.2, 0.13, Kit.Ciano, -0.42)
+		Kit.shards(member.Position, look + Vector3.yAxis * 0.22, 0.18, 7, 1.7, Kit.Violeta, 0.13)
+		Kit.sparks(member.Position, "Star", Kit.Ouro, 3, 0.38, 10, 0.12)
 	end
 end
 
 function Kit.comboHit(position: Vector3, direction: Vector3?, kind: string, blocked: boolean)
 	local look = unit(direction)
 	local forward = CFrame.lookAt(position, position + look)
+
 	if blocked then
-		Kit.hexagon(CFrame.lookAt(position - look * 0.8, position - look * 3), 1.8, Kit.Branco, 0.22, 0.5)
-		Kit.sparks(position, "Spark", Kit.Branco, 10, 0.28, 16, 0.16)
-		Kit.flash(position, 1.2, Kit.Branco, 0.07)
+		Kit.hexagon(CFrame.lookAt(position - look * 0.8, position - look * 3), 1.85, Kit.Branco, 0.2, 0.65)
+		Kit.ring(forward, 0.25, 1.9, 0.13, Kit.Ciano, 0.13)
+		Kit.sparks(position, "Spark", Kit.Branco, 8, 0.24, 15, 0.13)
+		Kit.flash(position, 1.15, Kit.Branco, 0.065)
 		return
 	end
-	if kind == "Starter" or kind == "Ender" or kind == "Extender" or kind == "ExtenderRepeat" or kind == "Counter" then
-		return
-	end
+
 	if kind == "Pulse1" or kind == "Punch" then
-		Kit.flash(position, 1.7, Kit.Ciano, 0.08)
-		Kit.sparks(position, "Spark", Kit.Ciano, 6, 0.32, 18, 0.16, -12)
-		sheet(position, Kit.Ciano, 1.2, 0.1)
-		Kit.ring(forward, 0.18, 1.35, 0.12, Kit.Ciano, 0.16)
-		Kit.smoke(position, 0.95, 3, 0.34, Kit.Ciano)
+		-- Estalo curto: núcleo ciano, lascas direcionais e uma onda pequena.
+		Kit.flash(position, 1.35, Kit.Ciano, 0.065)
+		Kit.shards(position, look, 0.06, 4, 0.95, Kit.Ciano, 0.1)
+		Kit.sparks(position, "Spark", Kit.Branco, 4, 0.2, 14, 0.1, -10)
+		sheet(position, Kit.Ciano, 0.95, 0.1)
+		Kit.ring(forward, 0.14, 1.05, 0.11, Kit.Ciano, 0.12)
+		Kit.smoke(position, 0.7, 2, 0.25, Kit.Ciano)
 	elseif kind == "Pulse2" then
-		Kit.flash(position, 2.0, Kit.Violeta, 0.09)
-		Kit.sparks(position, "Trace", Kit.Violeta, 3, 0.55, 12, 0.12)
-		sheet(position, Kit.Violeta, 1.45, 0.12)
-		Kit.crescent(forward, 1.7, 0.34, 0.14, Kit.Violeta, 0)
-		Kit.smoke(position, 1.1, 3, 0.36, Kit.Violeta)
+		-- Cruzado: meia-lua violeta com fio branco no corte.
+		Kit.flash(position, 1.6, Kit.Violeta, 0.075)
+		Kit.crescent(forward * CFrame.Angles(0, 0, -0.2), 1.35, 0.25, 0.13, Kit.Violeta, -0.3)
+		Kit.crescent(forward * CFrame.Angles(0, 0, 0.16), 0.95, 0.11, 0.11, Kit.Branco, 0.22)
+		Kit.shards(position, look, 0.1, 4, 1.3, Kit.Violeta, 0.12)
+		sheet(position, Kit.Violeta, 1.15, 0.12)
+		Kit.ring(forward, 0.18, 1.55, 0.14, Kit.Violeta, 0.16)
+		Kit.smoke(position, 0.82, 2, 0.28, Kit.Violeta)
 	elseif kind == "Pulse3" then
-		Kit.flash(position, 2.2, Kit.Ciano, 0.1)
-		Kit.sparks(position, "Claw", Kit.Ciano, 2, 1.35, 3, 0.13)
-		sheet(position, Kit.Ciano, 1.6, 0.13)
-		Kit.crescent(forward * CFrame.Angles(0, 0, 0.45), 2.15, 0.55, 0.16, Kit.Ciano, 0.45)
-		Kit.smoke(position, 1.2, 4, 0.38, Kit.Ciano)
+		-- Gancho: duas garras cruzadas e estilhaços em leque.
+		Kit.flash(position, 1.95, Kit.Ciano, 0.085)
+		Kit.crescent(forward * CFrame.Angles(0, 0, 0.42), 1.8, 0.38, 0.15, Kit.Ciano, 0.48)
+		Kit.crescent(forward * CFrame.Angles(0, 0, -0.32), 1.35, 0.18, 0.13, Kit.Violeta, -0.38)
+		Kit.shards(position, look, 0.2, 6, 1.6, Kit.Ciano, 0.13)
+		sheet(position, Kit.Ciano, 1.45, 0.13)
+		Kit.warp(position, 2.6, 0.14)
+		Kit.ring(forward, 0.22, 2.0, 0.16, Kit.Ciano, 0.19)
+		Kit.smoke(position, 0.95, 3, 0.3, Kit.Ciano)
 	elseif kind == "Pulse4" or kind == "Echo" or kind == "Flash" then
-		Kit.flash(position, 3.1, Kit.Violeta, 0.13)
-		Kit.sparks(position, "Spark", Kit.Ouro, 12, 0.4, 24, 0.2, -16)
-		sheet(position, Kit.Violeta, 2.3, 0.16)
-		Kit.warp(position, 5.6, 0.18)
-		Kit.crescent(forward * CFrame.Angles(0, 0, rng:NextNumber(-0.5, 0.5)), 2.4, 0.7, 0.18, Kit.Branco, 0.4)
-		Kit.ring(forward, 0.35, 3.4, 0.22, Kit.Violeta, 0.32)
-		Kit.sparks(position, "KenneyStar", Kit.Ouro, 2, 0.9, 5, 0.14)
-		Kit.ground(position, 4.4, Kit.Violeta)
+		-- Finalizador: núcleo escuro, borda ciano/violeta e fragmentos dourados.
+		local tint = if kind == "Flash" then Kit.Ouro else Kit.Violeta
+		Kit.flash(position, 3.0, Kit.Ciano, 0.12)
+		Kit.warp(position, 4.6, 0.19)
+		Kit.sparks(position, "Spark", Kit.Ouro, 10, 0.38, 23, 0.18, -14)
+		Kit.shards(position, look, 0.22, 9, 2.2, tint, 0.17)
+		sheet(position, tint, 2.0, 0.16)
+		Kit.crescent(forward * CFrame.Angles(0, 0, 0.24), 2.35, 0.58, 0.18, Kit.Branco, 0.42)
+		Kit.crescent(forward * CFrame.Angles(0, 0, -0.28), 2.75, 0.28, 0.2, Kit.Profundo, -0.36)
+		Kit.ring(forward, 0.35, 3.25, 0.22, tint, 0.28)
+		Kit.ground(position, 3.8, tint)
+		Kit.smoke(position, 1.55, 4, 0.38, tint)
+	elseif kind == "Starter" then
+		Kit.flash(position, 1.8, Kit.Ciano, 0.08)
+		Kit.crescent(forward, 1.55, 0.28, 0.14, Kit.Ciano, 0.3)
+		Kit.shards(position, look, 0.12, 5, 1.25, Kit.Ciano, 0.12)
+		sheet(position, Kit.Ciano, 1.25, 0.12)
+		Kit.ring(forward, 0.2, 1.8, 0.15, Kit.Violeta, 0.16)
+		Kit.smoke(position, 0.9, 2, 0.28, Kit.Ciano)
+	elseif kind == "Ender" then
+		Kit.flash(position, 2.8, Kit.Violeta, 0.12)
+		Kit.warp(position, 3.8, 0.17)
+		Kit.crescent(forward * CFrame.Angles(0, 0, 0.2), 2.25, 0.5, 0.17, Kit.Ouro, 0.38)
+		Kit.shards(position, look, 0.2, 8, 1.9, Kit.Violeta, 0.16)
+		Kit.sparks(position, "Star", Kit.Ouro, 6, 0.42, 15, 0.15)
+		sheet(position, Kit.Violeta, 1.9, 0.15)
+		Kit.ring(forward, 0.35, 3.0, 0.2, Kit.Violeta, 0.25)
+		Kit.ground(position, 3.4, Kit.Violeta)
+	elseif kind == "Extender" or kind == "ExtenderRepeat" then
+		Kit.flash(position, 2.1, Kit.Ciano, 0.09)
+		Kit.crescent(forward * CFrame.Angles(0, 0, -0.2), 1.9, 0.38, 0.16, Kit.Ciano, -0.45)
+		Kit.shards(position, look, 0.18, 7, 1.65, Kit.Ciano, 0.14)
+		Kit.sparks(position, "Trace", Kit.Branco, 5, 0.28, 16, 0.13)
+		sheet(position, Kit.Ciano, 1.55, 0.13)
+		Kit.ring(forward, 0.25, 2.3, 0.17, Kit.Ciano, 0.2)
+	elseif kind == "Counter" then
+		Kit.hexagon(forward * CFrame.new(0, 0, -0.25), 2.2, Kit.Branco, 0.24, -0.6)
+		Kit.flash(position, 2.0, Kit.Branco, 0.08)
+		Kit.crescent(forward * CFrame.Angles(0, 0, 0.3), 1.75, 0.35, 0.14, Kit.Violeta, 0.5)
+		Kit.shards(position, look, 0.25, 8, 1.8, Kit.Ciano, 0.14)
+		Kit.sparks(position, "Star", Kit.Ouro, 3, 0.3, 13, 0.13)
+		Kit.ring(forward, 0.2, 2.4, 0.16, Kit.Ciano, 0.2)
 	else
-		Kit.flash(position, 2.0, Kit.Ciano, 0.09)
-		Kit.shards(position, look, 0.4, 6, 1.3, Kit.Ciano, 0.16)
-		Kit.sparks(position, "Spark", Kit.Ciano, 8, 0.36, 20, 0.18, -14)
-		sheet(position, Kit.Ciano, 1.4, 0.12)
-		Kit.smoke(position, 1.05, 3, 0.34, Kit.Ciano)
+		Kit.flash(position, 1.7, Kit.Ciano, 0.08)
+		Kit.shards(position, look, 0.3, 5, 1.35, Kit.Ciano, 0.13)
+		Kit.sparks(position, "Spark", Kit.Branco, 5, 0.28, 17, 0.14)
+		sheet(position, Kit.Ciano, 1.25, 0.12)
 	end
 end
 
@@ -787,15 +810,18 @@ function Kit.dash(character: Model)
 		return
 	end
 	local back = -root.CFrame.LookVector
-	Kit.trail(limb(character, "LeftHand"), 0.28, Kit.Ciano, 0.5)
-	Kit.trail(limb(character, "RightHand"), 0.28, Kit.Violeta, 0.5)
-	Kit.ring(CFrame.lookAt(root.Position, root.Position + back), 0.5, 3.2, 0.22, Kit.Ciano, 0.28)
-	Kit.ground(root.Position, 3.6, Kit.Ciano)
+	local launch = CFrame.lookAt(root.Position, root.Position + back)
+	Kit.trail(limb(character, "LeftHand"), 0.28, Kit.Ciano, 0.58)
+	Kit.trail(limb(character, "RightHand"), 0.28, Kit.Violeta, 0.58)
+	Kit.ring(launch, 0.5, 3.0, 0.2, Kit.Ciano, 0.24)
+	Kit.crescent(launch * CFrame.Angles(0, 0, 0.25), 2.0, 0.28, 0.16, Kit.Violeta, 0.42)
+	Kit.ground(root.Position, 3.2, Kit.Ciano)
+	Kit.smoke(root.Position - Vector3.new(0, 2.2, 0), 1.15, 4, 0.35, Kit.Ciano)
 	for i = 0, 3 do
-		task.delay(i * 0.05, function()
+		task.delay(i * 0.045, function()
 			if root.Parent then
-				Kit.afterimage(character, if i % 2 == 0 then Kit.Ciano else Kit.Violeta, 0.18)
-				Kit.shards(root.Position, back, 0.22, 3, 2.2, Kit.Ciano, 0.14)
+				Kit.afterimage(character, if i % 2 == 0 then Kit.Ciano else Kit.Violeta, 0.16)
+				Kit.shards(root.Position, back, 0.18, 3, 1.9, if i % 2 == 0 then Kit.Ciano else Kit.Violeta, 0.12)
 			end
 		end)
 	end
@@ -806,10 +832,13 @@ function Kit.guard(character: Model)
 	if not root then
 		return
 	end
-	local cf = root.CFrame * CFrame.new(0, 0.4, -2)
-	Kit.hexagon(cf, 2.3, Kit.Ciano, 0.4, 0.35)
-	Kit.hexagon(cf * CFrame.new(0, 0, 0.15), 1.45, Kit.Violeta, 0.32, -0.5)
-	Kit.sparks(cf.Position, "Flare", Kit.Ciano, 6, 0.5, 6, 0.2)
+	local forward = CFrame.lookAt(root.Position + Vector3.new(0, 0.45, 0), root.Position + Vector3.new(0, 0.45, 0) + unit(root.CFrame.LookVector))
+	local shield = forward * CFrame.new(0, 0, -2)
+	Kit.hexagon(shield, 2.35, Kit.Ciano, 0.42, 0.42)
+	Kit.hexagon(shield * CFrame.new(0, 0, 0.12), 1.5, Kit.Violeta, 0.34, -0.62)
+	Kit.ring(shield, 1.15, 2.65, 0.28, Kit.Branco, 0.1)
+	Kit.sparks(shield.Position, "Flare", Kit.Ciano, 7, 0.38, 7, 0.18)
+	Kit.sparks(shield.Position, "Star", Kit.Branco, 3, 0.2, 4, 0.13)
 end
 
 return Kit

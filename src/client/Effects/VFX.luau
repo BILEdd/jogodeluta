@@ -498,25 +498,10 @@ function VFX.swing(character: Model, combo: number)
 	end
 end
 
-local function dmgNumber(position: Vector3, text: string, color: Color3, size: number)
-	local holder = neon(Vector3.one * 0.1, CFrame.new(position + Vector3.new(math.random() * 2 - 1, 2, 0)), color, 1)
-	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(160, 40)
-	gui.AlwaysOnTop = true
-	local label = Instance.new("TextLabel")
-	label.BackgroundTransparency = 1
-	label.Size = UDim2.fromScale(1, 1)
-	label.Font = Enum.Font.GothamBlack
-	label.TextSize = size
-	label.TextColor3 = color
-	label.TextStrokeTransparency = 0.2
-	label.Text = text
-	label.Parent = gui
-	gui.Parent = holder
-	TweenService:Create(holder, TweenInfo.new(0.7), { Position = holder.Position + Vector3.new(0, 1.6, 0) }):Play()
-	Debris:AddItem(holder, 0.7)
+-- Números/textos flutuantes de dano foram desativados; os efeitos visuais de impacto permanecem.
+local function dmgNumber(_position: Vector3, _text: string, _color: Color3, _size: number)
+	return
 end
-
 -- impacto em camadas: flash curto, faisca, poeira e numero de dano
 local function pulseKind(kind: string): boolean
 	return kind == "Pulse1" or kind == "Pulse2" or kind == "Pulse3" or kind == "Pulse4" or kind == "Punch" or kind == "Echo" or kind == "Flash" or kind == "Extender" or kind == "ExtenderRepeat" or kind == "Counter" or kind == "Starter" or kind == "Ender"
@@ -759,23 +744,27 @@ function VFX.specialRise(character: Model)
 	if not root then
 		return
 	end
-	local floor = CFrame.new(root.Position - Vector3.new(0, 2.8, 0))
-	for i = 0, 5 do
-		task.delay(i * 0.2, function()
-			VFX.ring(floor + Vector3.new(0, i * 0.6, 0), 7 - i * 0.6, 2, 0.6, if i % 2 == 0 then C.Ciano else C.Violeta, 0.25)
+	local center = root.Position
+	local floor = CFrame.new(center - Vector3.new(0, 2.65, 0)) * CFrame.Angles(math.pi / 2, 0, 0)
+
+	-- Pulsos sobem em ondas; colunas são Beams e o preenchimento é partícula.
+	for i = 0, 4 do
+		task.delay(i * 0.13, function()
+			if not root.Parent then
+				return
+			end
+			Kit.ring(floor, 1.8 + i * 0.45, 7.5 + i * 1.15, 0.34, if i % 2 == 0 then Kit.Ciano else Kit.Violeta, 0.2)
+			Kit.sparks(center + Vector3.new(0, i * 0.55, 0), "Streak", if i % 2 == 0 then Kit.Ciano else Kit.Violeta, 7, 0.26, 17, 0.24, -8)
 		end)
 	end
-	-- pedrinhas de luz subindo
-	local rng = Random.new()
-	for _ = 1, math.ceil(40 * q().particles) do
-		local offset = Vector3.new(rng:NextNumber(-8, 8), 0, rng:NextNumber(-8, 8))
-		local p = neon(Vector3.one * rng:NextNumber(0.12, 0.4), floor + offset, if rng:NextNumber() > 0.3 then C.Violeta else C.Ouro, 0.1)
-		TweenService:Create(p, TweenInfo.new(1.3, Enum.EasingStyle.Sine), {
-			CFrame = floor * CFrame.new(offset + Vector3.new(0, rng:NextNumber(3, 9), 0)) * CFrame.Angles(2, 3, 1),
-			Transparency = 1,
-		}):Play()
-		Debris:AddItem(p, 1.4)
+	for i = 1, 6 do
+		local angle = i / 6 * math.pi * 2
+		local radius = 3.2 + (i % 2) * 1.1
+		local at = center + Vector3.new(math.cos(angle) * radius, -2.2, math.sin(angle) * radius)
+		Kit.pillar(at, 6.5 + (i % 3) * 2.2, 0.2, if i % 2 == 0 then Kit.Violeta else Kit.Ciano, 0.48)
 	end
+	Kit.smoke(center, 1.8, 6, 0.62, Kit.Violeta)
+	Kit.sparks(center, "Star", Kit.Ouro, 12, 0.32, 12, 0.36)
 end
 
 function VFX.specialImpact(character: Model)
@@ -784,34 +773,36 @@ function VFX.specialImpact(character: Model)
 		return
 	end
 	local center = root.Position
-	local floor = CFrame.new(center - Vector3.new(0, 2.7, 0))
+	local floor = CFrame.new(center - Vector3.new(0, 2.65, 0)) * CFrame.Angles(math.pi / 2, 0, 0)
+
 	VFX.impactFrame(center)
-	VFX.shockwave(center, 30, 0.9, C.Violeta)
-	VFX.shockwave(center, 18, 0.65, C.Ciano)
-	for i = 0, 3 do
-		task.delay(i * 0.12, function()
-			VFX.ring(floor, 2, 34 - i * 5, 0.9, if i % 2 == 0 then C.Ciano else C.Violeta, 0.7 - i * 0.1)
+	Kit.flash(center, 7.2, Kit.Ciano, 0.16)
+	Kit.warp(center, 13, 0.34)
+	Kit.impact(center, Kit.Violeta, 5.2, 0.22)
+
+	-- Três ondas largas, em vez de cubos/partes subindo do chão.
+	for i = 0, 2 do
+		task.delay(i * 0.1, function()
+			Kit.ring(floor, 2 + i * 1.4, 24 + i * 5, 0.68, if i % 2 == 0 then Kit.Ciano else Kit.Violeta, 0.48 - i * 0.08)
 		end)
 	end
-	VFX.ring(CFrame.new(center) * CFrame.Angles(math.rad(65), 0, 0.3), 3, 16, 0.8, C.Ouro, 0.25)
-	VFX.ring(CFrame.new(center) * CFrame.Angles(math.rad(-60), 1, -0.3), 3, 14, 0.9, C.Ciano, 0.25)
-	for i = 1, math.ceil(14 * q().particles) do
-		local a = i * 2.4
-		local r = 3 + i % 5 * 2.2
-		local height = 8 + i % 4 * 5
-		local base = floor.Position + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r)
-		local beam = neon(Vector3.new(0.6, 0.2, 0.6), CFrame.new(base), if i % 2 == 0 then C.Violeta else C.Ciano, 0.15)
-		animate(0.8, function(x)
-			local h = height * (1 - (1 - x) ^ 4)
-			beam.Size = Vector3.new(0.6 * (1 - x), h, 0.6 * (1 - x))
-			beam.CFrame = CFrame.new(base + Vector3.new(0, h / 2, 0))
-			beam.Transparency = x
-		end, function()
-			beam:Destroy()
+	Kit.ring(CFrame.new(center) * CFrame.Angles(math.rad(62), 0, 0.3), 2.5, 15, 0.72, Kit.Ouro, 0.22)
+	Kit.ring(CFrame.new(center) * CFrame.Angles(math.rad(-58), 1, -0.25), 2.5, 13, 0.78, Kit.Ciano, 0.22)
+
+	-- Pilares de energia e estilhaços direcionais dão altura ao impacto.
+	for i = 1, 10 do
+		local angle = i * 2.399
+		local radius = 4 + (i % 4) * 1.65
+		local at = floor.Position + Vector3.new(math.cos(angle) * radius, 0, math.sin(angle) * radius)
+		task.delay((i % 3) * 0.035, function()
+			Kit.pillar(at, 8 + (i % 4) * 2.8, 0.22 + (i % 2) * 0.08, if i % 2 == 0 then Kit.Violeta else Kit.Ciano, 0.62)
 		end)
 	end
-	VFX.burst(center, C.Ciano, 80, 1.3, 45)
-	VFX.scribbles(center, C.Violeta, 30, 12)
+	Kit.sparks(center, "Streak", Kit.Ciano, 44, 0.76, 31, 0.44, -16)
+	Kit.sparks(center, "Star", Kit.Ouro, 12, 0.48, 18, 0.28)
+	Kit.shards(center, Vector3.yAxis, 0.35, 12, 2.8, Kit.Violeta, 0.34)
+	Kit.ground(center, 11.5, Kit.Violeta)
+	Kit.smoke(center, 2.8, 10, 0.82, Kit.Violeta)
 end
 
 local CORES = { "Nucleo", "Nucleo_E" }
@@ -832,12 +823,13 @@ function VFX.ignite(character: Model)
 	local mantle = character:FindFirstChild("MantoNuloSkin") ~= nil
 	local tint = if mantle then C.Violeta else C.Ciano
 	for _, core in cores(character) do
-		VFX.burst(core.Position, tint, 24, 0.5, 9)
-		VFX.ring(core.CFrame * CFrame.Angles(0, 0, math.rad(90)), 0.2, 1.8, 0.45, tint, 0.1)
+		Kit.flash(core.Position, 1.65, tint, 0.18)
+		Kit.ring(core.CFrame, 0.25, 1.9, 0.42, tint, 0.11)
+		Kit.sparks(core.Position, "Star", Kit.Branco, 4, 0.22, 7, 0.18)
 		local light = core:FindFirstChild("CoreLight") :: PointLight?
 		if light then
-			light.Brightness = 6
-			TweenService:Create(light, TweenInfo.new(1), { Brightness = 1.2 }):Play()
+			light.Brightness = 5
+			TweenService:Create(light, TweenInfo.new(0.85), { Brightness = 1.2 }):Play()
 		end
 	end
 end
@@ -848,18 +840,53 @@ function VFX.aura(character: Model): (() -> ())?
 	if #list < 2 then
 		return nil
 	end
+	local mantle = character:FindFirstChild("MantoNuloSkin") ~= nil
 	local made: { Instance } = {}
+
 	for _, core in list do
-		local mantle = character:FindFirstChild("MantoNuloSkin") ~= nil
-		local motes = emitter(core, if mantle then C.Violeta else C.Ciano, 0.22, 0.6, 1.2, EffectsConfig.texture(if mantle then "Twirl" else "Flare"))
-		motes.Rate = 10 * q().particles
-		motes.Acceleration = Vector3.new(0, if mantle then -2 else 4, 0)
-		table.insert(made, motes)
-		local dark = emitter(core, if mantle then C.Preto else C.Violeta, 0.35, 0.45, 0.8, EffectsConfig.texture(if mantle then "Magic" else "Spark"))
-		dark.Rate = q().ambient
-		dark.Acceleration = Vector3.new(0, if mantle then -1 else 3, 0)
-		table.insert(made, dark)
+		if mantle then
+			local motes = emitter(core, C.Violeta, 0.2, 0.58, 1.1, EffectsConfig.texture("Twirl"))
+			motes.Rate = 8 * q().particles
+			motes.RotSpeed = NumberRange.new(-55, 55)
+			motes.Acceleration = Vector3.new(0, -1.5, 0)
+			table.insert(made, motes)
+
+			local dark = emitter(core, C.Preto, 0.3, 0.42, 0.7, EffectsConfig.texture("Magic"))
+			dark.LightEmission = 0
+			dark.Rate = q().ambient
+			dark.Acceleration = Vector3.new(0, -1, 0)
+			table.insert(made, dark)
+		else
+			-- Aura do Pulso: fitas em espiral, pontos brancos e fragmentos escuros.
+			local spiral = emitter(core, C.Ciano, 0.25, 0.7, 0.75, EffectsConfig.texture("Twirl"))
+			spiral.Rate = 8 * q().particles
+			spiral.RotSpeed = NumberRange.new(-85, 85)
+			spiral.LightEmission = 0.75
+			spiral.Acceleration = Vector3.new(0, 2.2, 0)
+			table.insert(made, spiral)
+
+			local motes = emitter(core, C.Violeta, 0.18, 0.48, 1.25, EffectsConfig.texture("Streak"))
+			motes.Rate = 5 * q().particles
+			motes.LightEmission = 0.45
+			motes.Acceleration = Vector3.new(0, 3.5, 0)
+			table.insert(made, motes)
+
+			local glints = emitter(core, C.Branco, 0.12, 0.3, 0.3, EffectsConfig.texture("Star"))
+			glints.Rate = 2.2 * q().particles
+			glints.LightEmission = 1
+			glints.LightInfluence = 0
+			glints.Speed = NumberRange.new(0.1, 0.45)
+			table.insert(made, glints)
+
+			local shadow = emitter(core, C.Preto, 0.24, 0.5, 0.5, EffectsConfig.texture("Hex"))
+			shadow.Rate = q().ambient
+			shadow.LightEmission = 0
+			shadow.LightInfluence = 0
+			shadow.RotSpeed = NumberRange.new(-35, 35)
+			table.insert(made, shadow)
+		end
 	end
+
 	return function()
 		for _, x in made do
 			x:Destroy()
