@@ -125,6 +125,8 @@ function AnimationController.suspend(character: Model)
 	if rig.externalPoseCount > 1 then
 		return
 	end
+	-- Descarta qualquer ação anterior; eventos novos, como a reação do alvo, ainda podem iniciar outra.
+	rig.action = nil
 	for joint, last in rig.written do
 		if joint.Parent and joint.Transform:FuzzyEq(last, 1e-4) then
 			joint.Transform = CFrame.identity
