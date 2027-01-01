@@ -83,6 +83,9 @@ function CombatFighter.applyDummy(model: Model)
 	humanoid.MaxHealth = CombatFighter.DummyHealth
 	humanoid.Health = CombatFighter.DummyHealth
 	humanoid.RequiresNeck = false
+	humanoid.WalkSpeed = 0
+	humanoid.JumpPower = 0
+	humanoid.JumpHeight = 0
 	humanoid.AutoRotate = false
 	humanoid.BreakJointsOnDeath = false
 	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
