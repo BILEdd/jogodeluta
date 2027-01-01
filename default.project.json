@@ -2,20 +2,61 @@
   "name": "JogoDeLuta",
   "tree": {
     "$className": "DataModel",
+    "ServerStorage": {
+      "CityKit": {
+        "$path": "assets/city-kit/models/city-kit.rbxm"
+      }
+    },
     "ReplicatedStorage": {
       "Shared": {
         "$path": "src/shared"
+      },
+      "GolpeAgarrao": {
+        "$path": "src/combo_starter/GolpeAgarrao"
+      },
+      "GolpeEnder": {
+        "$path": "src/combo_ender/GolpeEnder"
+      },
+      "GolpeExtensor": {
+        "$path": "src/combo_extender/GolpeExtensor"
+      },
+      "GolpeCounter": {
+        "$path": "src/combo_counter/GolpeCounter"
       }
     },
     "ServerScriptService": {
       "Server": {
         "$path": "src/server"
+      },
+      "ComboStarter": {
+        "$path": "src/combo_starter/ComboStarter.server.lua"
+      },
+      "ComboEnder": {
+        "$path": "src/combo_ender/ComboEnder.server.lua"
+      },
+      "ComboExtender": {
+        "$path": "src/combo_extender/ComboExtender.server.lua"
+      },
+      "ComboCounter": {
+        "$path": "src/combo_counter/ComboCounter.server.lua"
       }
     },
     "StarterPlayer": {
       "StarterPlayerScripts": {
         "Client": {
           "$path": "src/client"
+        },
+        "ComboStarterCliente": {
+          "$path": "src/combo_starter/AgarraoCliente.client.lua"
+        },
+        "ComboEnderCliente": {
+          "$path": "src/combo_ender/EnderCliente.client.lua"
+        },
+        "ComboExtenderCliente": {
+          "$path": "src/combo_extender/ExtensorCliente.client.lua"
+        },
+        "ComboCounterCliente": {
+          "$path": "src/combo_counter/CounterCliente.client.lua"
         }
       }
     }

@@ -95,7 +95,18 @@ local function findJoints(character: Model, rig: Rig)
 end
 
 function AnimationController.play(character: Model, name: string, nextName: string?, hold: boolean?)
+	if not AnimationData[name] then
+		return
+	end
 	getRig(character).action = { name = name, start = os.clock(), nextName = nextName, hold = hold == true }
+end
+
+-- hitstop: congela o golpe por um instante no acerto
+function AnimationController.freeze(character: Model, duration: number)
+	local rig = rigs[character]
+	if rig and rig.action then
+		rig.action.start += duration
+	end
 end
 
 function AnimationController.stop(character: Model)
@@ -121,14 +132,23 @@ local function step(character: Model, rig: Rig, dt: number)
 	local target: { [string]: CFrame } = {}
 	local weight: { [string]: number } = {}
 
+	local blocking = character:GetAttribute("Blocking") == true
 	local baseName: string? = if isDummy then "DummyIdle"
+		elseif blocking then "Block"
 		elseif character:GetAttribute("PulsoEquipped") then "Idle"
 		else nil
 	if baseName then
-		for joint, cf in sample(baseName, now % AnimationData[baseName].length) do
+		local length = AnimationData[baseName].length
+		for joint, cf in sample(baseName, if blocking then length else now % length) do
 			target[joint] = cf
-			-- em movimento, mantém só o braço da luva e deixa a caminhada padrão
-			weight[joint] = if moving or airborne then (if string.sub(joint, 1, 5) == "Right" and not string.find(joint, "Hip") and not string.find(joint, "Knee") then 0.6 else 0) else 1
+			local w = 1
+			if moving or airborne then
+				-- andando: mantém os braços em guarda e deixa a caminhada padrão nas pernas
+				w = if string.find(joint, "Shoulder") or string.find(joint, "Elbow") or string.find(joint, "Wrist") then 0.85
+					elseif joint == "Waist" or joint == "Neck" then 0.35
+					else 0
+			end
+			weight[joint] = w
 		end
 	end
 
@@ -156,12 +176,12 @@ local function step(character: Model, rig: Rig, dt: number)
 			for joint, cf in pose do
 				target[joint] = cf
 				local leg = joint == "Root" or string.find(joint, "Hip") ~= nil or string.find(joint, "Knee") ~= nil
-				weight[joint] = if leg and (moving or airborne) then 0 else 1
+				weight[joint] = if leg and airborne and action.name ~= "Pulse4" and action.name ~= "Special" then 0 else 1
 			end
 		end
 	end
 
-	local alpha = 1 - math.exp(-dt * 30)
+	local alpha = 1 - math.exp(-dt * 40)
 	for name, joint in rig.joints do
 		local w = rig.w[name] or 0
 		w += ((weight[name] or 0) - w) * alpha

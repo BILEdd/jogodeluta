@@ -1,0 +1,16 @@
+ATUALIZACAO DO HUD
+
+A integracao da hotbar foi aplicada diretamente na branch remota:
+ui/hud-reference-layout
+
+Arquivos atualizados no repositorio:
+- src/shared/Config/HudConfig.luau
+- src/shared/Config/StyleConfig.luau
+- src/client/UI/HUD.luau
+- src/client/Controllers/StyleController.luau
+- default.project.json
+
+Para receber as alteracoes locais, execute na raiz do repositorio:
+  git pull origin ui/hud-reference-layout
+
+Depois extraia este pacote na raiz, reinicie rojo serve e reconecte o plugin no Studio.

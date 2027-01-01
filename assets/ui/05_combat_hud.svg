@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+<defs>
+  <linearGradient id="panel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#302a24"/><stop offset="1" stop-color="#151311"/></linearGradient>
+  <linearGradient id="red" x1="0" x2="1"><stop offset="0" stop-color="#6f211e"/><stop offset="1" stop-color="#a94436"/></linearGradient>
+  <pattern id="grain" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="3" cy="5" r="0.7" fill="#c6bba5" opacity=".12"/><path d="M9 14l4-1" stroke="#c6bba5" opacity=".08"/></pattern>
+</defs>
+<rect width="1920" height="1080" fill="#171614"/>
+<rect width="1920" height="1080" fill="url(#grain)"/>
+<g font-family="Arial, sans-serif">
+  <rect x="60" y="844" width="350" height="158" rx="7" fill="url(#panel)" stroke="#6a5140" stroke-width="2"/>
+  <rect x="60" y="844" width="7" height="158" fill="url(#red)"/>
+  <text x="91" y="891" fill="#efe5cf" font-size="24" font-weight="bold" letter-spacing="3">MANOPLA DE RUA</text>
+  <text x="91" y="925" fill="#aa9d89" font-size="15" letter-spacing="2">STREET COMBAT / R15</text>
+  <rect x="91" y="954" width="284" height="12" rx="2" fill="#403a33"/>
+  <rect x="91" y="954" width="230" height="12" rx="2" fill="#963b30"/>
+  <text x="91" y="989" fill="#e6d9c2" font-size="15" font-weight="bold">81 / 100 STAMINA</text>
+  <rect x="565" y="856" width="790" height="146" rx="8" fill="url(#panel)" stroke="#6a5140" stroke-width="2"/>
+  <g>
+    <rect x="590" y="879" width="174" height="100" rx="5" fill="#292520" stroke="#70523d"/>
+    <text x="610" y="908" fill="#c09b6c" font-size="16" font-weight="bold">1</text><text x="680" y="925" fill="#efe5cf" font-size="32">✦</text>
+    <text x="610" y="958" fill="#efe5cf" font-size="16" font-weight="bold">SOCO PESADO</text>
+    <rect x="782" y="879" width="174" height="100" rx="5" fill="#292520" stroke="#70523d"/>
+    <text x="802" y="908" fill="#c09b6c" font-size="16" font-weight="bold">2</text><text x="872" y="925" fill="#efe5cf" font-size="32">↻</text>
+    <text x="802" y="958" fill="#efe5cf" font-size="16" font-weight="bold">VARREDURA</text>
+    <rect x="974" y="879" width="174" height="100" rx="5" fill="#292520" stroke="#70523d"/>
+    <text x="994" y="908" fill="#c09b6c" font-size="16" font-weight="bold">3</text><text x="1064" y="925" fill="#efe5cf" font-size="32">➤</text>
+    <text x="994" y="958" fill="#efe5cf" font-size="15" font-weight="bold">AVANÇO RÁPIDO</text>
+    <rect x="1166" y="879" width="174" height="100" rx="5" fill="#292520" stroke="#a94436" stroke-width="2"/>
+    <text x="1186" y="908" fill="#c09b6c" font-size="16" font-weight="bold">4</text><text x="1256" y="925" fill="#c57b68" font-size="32">✕</text>
+    <text x="1186" y="958" fill="#efe5cf" font-size="15" font-weight="bold">SEQUÊNCIA FINAL</text>
+  </g>
+  <text x="1480" y="900" fill="#efe5cf" font-size="18" font-weight="bold">CONTROLES</text>
+  <text x="1480" y="936" fill="#aa9d89" font-size="17">M1  Ataque básico</text>
+  <text x="1480" y="968" fill="#aa9d89" font-size="17">F  Bloquear  ·  Q  Dash</text>
+  <text x="1480" y="1000" fill="#aa9d89" font-size="17">1 – 4  Habilidades</text>
+</g>
+</svg>

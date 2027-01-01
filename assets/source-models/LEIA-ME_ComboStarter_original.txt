@@ -1,0 +1,21 @@
+COMBO STARTER / EXTENDER (agarrão)
+
+INSTALAR
+1. No Roblox Studio: clique com o direito em ServerScriptService > Insert from File > ComboStarter.rbxmx
+2. Substitua o ComboEnder antigo pelo ComboEnder.rbxmx deste ZIP (correção: o alvo podia ficar
+   sem andar ao usar o Ender logo depois do Extender). O Extender continua o mesmo.
+3. Play. H / R1 / botão AGARRAR. Teste com bonecos do Rig Builder não ancorados.
+
+SONS
+A pasta "sons" tem 7 efeitos originais. Envie pelo Asset Manager (Importar) e cole os IDs em
+ComboStarter > GolpeAgarrao > Config > Sons:
+  avanco > Avanco, agarrar > Agarrar, soco_leve > SocoLeve, soco_medio > SocoMedio,
+  soco_pesado > SocoPesado, arremesso > Arremesso, queda > Queda
+Enquanto estiver vazio, o golpe usa sons nativos do Roblox como substitutos.
+
+COMBOS
+- Starter: usado solto. Depois do arremesso o alvo quica e flutua: use F (Extender) ou G (Ender).
+- Extender: usado até 1,4 s após um acerto (ou em alvo atordoado). Entra mais rápido, 80% do dano.
+- O mesmo alvo não pode ser agarrado duas vezes no mesmo combo.
+- Seus outros golpes devem marcar no servidor:
+  atacante:SetAttribute("UltimoAcertoEm", workspace:GetServerTimeNow())
