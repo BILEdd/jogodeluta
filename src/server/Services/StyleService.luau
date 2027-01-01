@@ -58,7 +58,8 @@ function StyleService.equip(player: Player): boolean
 	styles[player] = styleId
 	local humanoid = character:FindFirstChildOfClass("Humanoid") :: Humanoid
 	if not character:GetAttribute("BaseSpeed") then
-		character:SetAttribute("BaseSpeed", humanoid.WalkSpeed)
+		local original = character:GetAttribute("CombatSavedWalkSpeed")
+		character:SetAttribute("BaseSpeed", if type(original) == "number" then original else humanoid.WalkSpeed)
 	end
 	character:SetAttribute("PulsoEquipped", true)
 	character:SetAttribute("FightStyle", styleId)

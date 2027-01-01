@@ -46,7 +46,7 @@ A arena é um pátio urbano de treino com asfalto, calçadas, fachadas de concre
 - Espaço durante o quarto M1 no chão: uppercut.
 - Quarto M1 enquanto no ar: downslam.
 - F pressionado: bloquear.
-- T perto do dummy: reiniciar o treino.
+- Y perto do dummy: reiniciar o treino.
 - Q: dash na direção do movimento; parado, dash frontal.
 - 1–4: habilidades.
 - Controle: R2 M1, L2 Block, B Dash, X/Y/A/R1 habilidades.

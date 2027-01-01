@@ -306,7 +306,10 @@ local function updateSpeeds()
 		end
 		local humanoid = character:FindFirstChildOfClass("Humanoid") :: Humanoid
 		local saved = character:GetAttribute("BaseSpeed")
-		local base: number = if type(saved) == "number" then saved else humanoid.WalkSpeed
+		-- atordoado, o WalkSpeed está em 0: a velocidade real é a que o CombatCore guardou
+		local original = character:GetAttribute("CombatSavedWalkSpeed")
+		local base: number = if type(saved) == "number" then saved
+			elseif type(original) == "number" then original else humanoid.WalkSpeed
 		character:SetAttribute("BaseSpeed", base)
 		local factor = if isStunned then 0
 			elseif character:GetAttribute("Blocking") or s.chargeStart then 0.35

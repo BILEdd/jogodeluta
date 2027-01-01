@@ -12,7 +12,7 @@
 | R | Rajada Astral: 8 socos e gancho ascendente | 70 / 16 s |
 | Q | Investida | 10 / 1,8 s |
 | F (segure) | Defesa: só 20% do dano vindo da frente | sem custo |
-| G / H / C / T | Guardar luvas / painel / demonstração / reiniciar dummy | |
+| G / H / C / Y | Guardar luvas / painel / demonstração / reiniciar dummy | |
 
 ## Combate
 O servidor calcula alcance, ângulo, parede, dano, defesa e atordoamento (`server/Combat/CombatService.luau`).

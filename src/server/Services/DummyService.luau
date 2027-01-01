@@ -128,7 +128,7 @@ function DummyService.spawn(at: CFrame)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Reiniciar treino"
 	prompt.ObjectText = "Dummy de treino"
-	prompt.KeyboardKeyCode = Enum.KeyCode.T
+	prompt.KeyboardKeyCode = Enum.KeyCode.Y
 	prompt.MaxActivationDistance = 10
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = root

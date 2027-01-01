@@ -403,11 +403,15 @@ function CombatCore.applyStun(target: Model, humanoid: Humanoid, duration: numbe
 
 	local serial = (CombatCore._stunSerial[target] or 0) + 1
 	CombatCore._stunSerial[target] = serial
-	task.delay(math.max(untilTime - now(), 0), function()
+	local function restore()
 		if CombatCore._stunSerial[target] ~= serial or not target.Parent or not humanoid.Parent then
 			return
 		end
-		if (target:GetAttribute("StunUntil") or 0) > now() then
+		-- o timer pode disparar um pouco antes do relógio do servidor: espera o resto em vez de desistir
+		local stunUntil = target:GetAttribute("StunUntil")
+		local remaining = (if type(stunUntil) == "number" then stunUntil else 0) - now()
+		if remaining > 0 then
+			task.delay(remaining + 0.03, restore)
 			return
 		end
 		local speed = target:GetAttribute("CombatSavedWalkSpeed")
@@ -420,7 +424,8 @@ function CombatCore.applyStun(target: Model, humanoid: Humanoid, duration: numbe
 		end
 		target:SetAttribute("CombatSavedWalkSpeed", nil)
 		target:SetAttribute("CombatSavedJumpPower", nil)
-	end)
+	end
+	task.delay(math.max(untilTime - now(), 0), restore)
 end
 
 -- ============ Bloqueio / Counter ============

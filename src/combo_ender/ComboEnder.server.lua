@@ -214,7 +214,8 @@ evento.OnServerEvent:Connect(function(plr, acao, dir)
 	local char = plr.Character
 	local ultimo = char and char:GetAttribute("UltimoAcertoEm")
 	local rapido = ultimo ~= nil and agora() - ultimo <= C.JanelaCombo
-	if not vivo(char) or ativos[plr] or char:GetAttribute("Atordoado") or char:GetAttribute("ExtensorAtivo")
+	if not vivo(char) or ativos[plr] or char:GetAttribute("Atordoado") or (char:GetAttribute("StunUntil") or 0) > workspace:GetServerTimeNow()
+		or char:GetAttribute("ExtensorAtivo")
 		or (recargas[plr] or 0) > agora() or (C.ExigeCombo and not rapido)
 		or char:GetAttribute("FightStyle") ~= "PulsoAstral"
 		or not (dir.Magnitude > 0.1 and dir.Magnitude < 1e4) then

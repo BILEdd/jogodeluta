@@ -232,7 +232,8 @@ evento.OnServerEvent:Connect(function(plr, acao, dir)
 	if acao ~= "Iniciar" or typeof(dir) ~= "Vector3" then return end
 	dir *= Vector3.new(1, 0, 1)
 	local char = plr.Character
-	if not vivo(char) or ativos[plr] or char:GetAttribute("Atordoado") or char:GetAttribute("ExtensorAtivo")
+	if not vivo(char) or ativos[plr] or char:GetAttribute("Atordoado") or (char:GetAttribute("StunUntil") or 0) > workspace:GetServerTimeNow()
+		or char:GetAttribute("ExtensorAtivo")
 		or char:GetAttribute("EnderAtivo") or (recargas[plr] or 0) > agora()
 		or char:GetAttribute("FightStyle") ~= "PulsoAstral"
 		or not (dir.Magnitude > 0.1 and dir.Magnitude < 1e4) then
