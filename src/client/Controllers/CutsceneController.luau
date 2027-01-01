@@ -8,26 +8,26 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local StyleConfig = require(Shared.Config.StyleConfig)
 
 -- deslocamentos relativos ao personagem (-Z = à frente)
-type Shot = { time: number, from: Vector3, to: Vector3, look: string, fov0: number, fov1: number, text: string?, cut: boolean? }
+type Shot = { time: number, from: Vector3, to: Vector3, look: string, fov0: number, fov1: number, cut: boolean? }
 
-local function shot(time: number, from: Vector3, to: Vector3, look: string, fov0: number, fov1: number, text: string?, cut: boolean?): Shot
-	return { time = time, from = from, to = to, look = look, fov0 = fov0, fov1 = fov1, text = text, cut = cut }
+local function shot(time: number, from: Vector3, to: Vector3, look: string, fov0: number, fov1: number, cut: boolean?): Shot
+	return { time = time, from = from, to = to, look = look, fov0 = fov0, fov1 = fov1, cut = cut }
 end
 local V = Vector3.new
 
 local SCENES: { [string]: { Shot } } = {
 	Despertar = {
-		shot(0.8, V(1, 2, -12), V(2, 1.4, -8), "body", 55, 50, "DESPERTAR"),
-		shot(0.55, V(3.6, 0.8, -4.2), V(2.6, 0.7, -3.4), "body", 42, 32, "os punhos se chocam", true),
-		shot(0.45, V(-3.4, 1, -4), V(-3, 1, -3.6), "body", 40, 36, nil, true),
-		shot(0.8, V(-3, -1.4, -7), V(-1, -0.8, -9), "body", 62, 70, "PULSO ASTRAL", true),
+		shot(0.8, V(1, 2, -12), V(2, 1.4, -8), "body", 55, 50),
+		shot(0.55, V(3.6, 0.8, -4.2), V(2.6, 0.7, -3.4), "body", 42, 32, true),
+		shot(0.45, V(-3.4, 1, -4), V(-3, 1, -3.6), "body", 40, 36, true),
+		shot(0.8, V(-3, -1.4, -7), V(-1, -0.8, -9), "body", 62, 70, true),
 	},
 	Demonstracao = {
-		shot(2.2, V(7, 3, -9), V(-7, 2, -9), "body", 55, 55, "DEMONSTRAÇÃO"),
-		shot(1.8, V(4.5, 1.2, -1.8), V(3.8, -0.4, -2.6), "hand", 34, 28, "placas articuladas", true),
-		shot(1.8, V(5, 0.5, 2.5), V(4, 0.2, -1), "hand", 30, 36, "núcleo e módulos", true),
-		shot(2.0, V(0, 9, -8), V(0, 3, -12), "body", 65, 55, "energia expressiva", true),
-		shot(1.8, V(-6, -1.6, -6), V(-3, -1.6, -7), "head", 60, 48, nil, true),
+		shot(2.2, V(7, 3, -9), V(-7, 2, -9), "body", 55, 55),
+		shot(1.8, V(4.5, 1.2, -1.8), V(3.8, -0.4, -2.6), "hand", 34, 28, true),
+		shot(1.8, V(5, 0.5, 2.5), V(4, 0.2, -1), "hand", 30, 36, true),
+		shot(2.0, V(0, 9, -8), V(0, 3, -12), "body", 65, 55, true),
+		shot(1.8, V(-6, -1.6, -6), V(-3, -1.6, -7), "head", 60, 48, true),
 	},
 }
 
@@ -41,7 +41,7 @@ local function targetOf(character: Model, name: string): Vector3?
 	return if part and part:IsA("BasePart") then part.Position else nil
 end
 
-local function overlay(): (ScreenGui, TextLabel, TextButton)
+local function overlay(): (ScreenGui, TextButton)
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "PulsoCutscene"
 	gui.IgnoreGuiInset = true
@@ -55,17 +55,6 @@ local function overlay(): (ScreenGui, TextLabel, TextButton)
 		bar.Size = UDim2.fromScale(1, 0.1)
 		bar.Parent = gui
 	end
-	local text = Instance.new("TextLabel")
-	text.BackgroundTransparency = 1
-	text.Position = UDim2.fromScale(0.05, 0.79)
-	text.Size = UDim2.fromScale(0.7, 0.07)
-	text.Font = Enum.Font.GothamBlack
-	text.TextScaled = true
-	text.TextXAlignment = Enum.TextXAlignment.Left
-	text.TextColor3 = Color3.fromRGB(245, 250, 255)
-	text.TextStrokeColor3 = Color3.fromRGB(20, 18, 16)
-	text.TextStrokeTransparency = 0.2
-	text.Parent = gui
 	local skip = Instance.new("TextButton")
 	skip.AnchorPoint = Vector2.new(1, 0.5)
 	skip.Position = UDim2.fromScale(0.97, 0.95)
@@ -77,7 +66,7 @@ local function overlay(): (ScreenGui, TextLabel, TextButton)
 	skip.Text = "PULAR  [Backspace]"
 	skip.Parent = gui
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
-	return gui, text, skip
+	return gui, skip
 end
 
 function CutsceneController.stop()
@@ -100,7 +89,7 @@ function CutsceneController.play(name: string): boolean
 	local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
 	local origin = CFrame.lookAt(root.Position, root.Position + look)
 	local startCF, startFov = camera.CFrame, camera.FieldOfView
-	local gui, text, skip = overlay()
+	local gui, skip = overlay()
 	camera.CameraType = Enum.CameraType.Scriptable
 
 	local total = 0
@@ -187,7 +176,6 @@ function CutsceneController.play(name: string): boolean
 				end
 				camera.CFrame = cf
 				camera.FieldOfView = s.fov0 + (s.fov1 - s.fov0) * e
-				text.Text = s.text or ""
 				lastCF, lastFov = cf, camera.FieldOfView
 				break
 			end
