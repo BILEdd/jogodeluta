@@ -25,14 +25,25 @@ local function imported(name: string): BasePart?
 	return if found and found:IsA("BasePart") then found else nil
 end
 
--- só usa os meshes se TODOS tiverem sido importados
+-- O FBX só pode ser usado com todos os meshes importados e nomeados corretamente.
+-- Sem isso, mantém o fallback de Parts e avisa no Output como ativar o visual completo.
+local warnedMissingMeshes = false
 local function useMeshes(): boolean
+	local missing = {}
 	for _, d in GloveData.Meshes do
 		if not imported(d.name) then
-			return false
+			table.insert(missing, d.name)
 		end
 	end
-	return true
+	if #missing == 0 then
+		return true
+	end
+	if not warnedMissingMeshes then
+		warnedMissingMeshes = true
+		warn(("[GloveBuilder] Luva Astral usando fallback de Parts: %d/%d meshes ausentes em ReplicatedStorage.PulsoAstralAssets.LuvaAstral. Importe assets/models/LuvaAstral.fbx e preserve os nomes. Faltando: %s")
+			:format(#missing, #GloveData.Meshes, table.concat(missing, ", ")))
+	end
+	return false
 end
 
 local function style(part: BasePart, name: string, mat: string)
