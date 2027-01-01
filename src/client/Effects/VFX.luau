@@ -498,25 +498,10 @@ function VFX.swing(character: Model, combo: number)
 	end
 end
 
-local function dmgNumber(position: Vector3, text: string, color: Color3, size: number)
-	local holder = neon(Vector3.one * 0.1, CFrame.new(position + Vector3.new(math.random() * 2 - 1, 2, 0)), color, 1)
-	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(160, 40)
-	gui.AlwaysOnTop = true
-	local label = Instance.new("TextLabel")
-	label.BackgroundTransparency = 1
-	label.Size = UDim2.fromScale(1, 1)
-	label.Font = Enum.Font.GothamBlack
-	label.TextSize = size
-	label.TextColor3 = color
-	label.TextStrokeTransparency = 0.2
-	label.Text = text
-	label.Parent = gui
-	gui.Parent = holder
-	TweenService:Create(holder, TweenInfo.new(0.7), { Position = holder.Position + Vector3.new(0, 1.6, 0) }):Play()
-	Debris:AddItem(holder, 0.7)
+-- Números/textos flutuantes de dano foram desativados; os efeitos visuais de impacto permanecem.
+local function dmgNumber(_position: Vector3, _text: string, _color: Color3, _size: number)
+	return
 end
-
 -- impacto em camadas: flash curto, faisca, poeira e numero de dano
 local function pulseKind(kind: string): boolean
 	return kind == "Pulse1" or kind == "Pulse2" or kind == "Pulse3" or kind == "Pulse4" or kind == "Punch" or kind == "Echo" or kind == "Flash" or kind == "Extender" or kind == "ExtenderRepeat" or kind == "Counter" or kind == "Starter" or kind == "Ender"
