@@ -28,10 +28,6 @@ Instance.new("UICorner", fundo)
 local barra = Instance.new("Frame")
 barra.Size, barra.BackgroundColor3, barra.BorderSizePixel, barra.Parent = UDim2.fromScale(0, 1), C.Cor, 0, fundo
 Instance.new("UICorner", barra)
-local texto = Instance.new("TextLabel")
-texto.BackgroundTransparency, texto.Size, texto.Position = 1, UDim2.new(1, 0, 0, 26), UDim2.fromOffset(0, -30)
-texto.Font, texto.TextSize, texto.TextColor3 = Enum.Font.GothamBlack, 20, C.CorNucleo
-texto.TextStrokeTransparency, texto.Parent = 0.3, fundo
 
 -- ===== Travas de movimento (só no meu personagem) =====
 local travas, originais = {}, nil
@@ -233,13 +229,12 @@ local function amostrar(char, a, dt)
 		if meu then
 			barra.Size = UDim2.fromScale(k, 1)
 			barra.BackgroundColor3 = C.Cor:Lerp(C.CorNucleo, k)
-			texto.Text = a.rapido and "COMBO!" or "CARREGANDO"
 			tremor = math.max(tremor, k * 0.25)
 		end
 		if t >= carga then
 			a.fase, a.t = "maximo", 0
 			if a.carga then a.carga.maximo() end
-			if meu then texto.Text = "MÁXIMO!"; tremor = 0.8 end
+			if meu then tremor = 0.8 end
 		end
 		return p, 1
 

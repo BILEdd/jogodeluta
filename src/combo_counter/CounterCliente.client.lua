@@ -16,13 +16,6 @@ local anims, luvas = {}, {}
 local recarga, tremor, fov = 0, 0, 0
 local fovBase, cine, lento = nil, nil, nil
 
-local gui = Instance.new("ScreenGui")
-gui.Name, gui.ResetOnSpawn, gui.Parent = "CounterUI", false, eu:WaitForChild("PlayerGui")
-local texto = Instance.new("TextLabel")
-texto.BackgroundTransparency, texto.AnchorPoint, texto.Position = 1, Vector2.new(0.5, 0), UDim2.fromScale(0.5, 0.18)
-texto.Size, texto.Font, texto.TextSize = UDim2.fromOffset(380, 56), Enum.Font.GothamBlack, 36
-texto.TextColor3, texto.TextStrokeColor3, texto.TextStrokeTransparency = C.CorNucleo, C.Cor, 0
-texto.Text, texto.Parent = "", gui
 
 local function suave(x) x = math.clamp(x, 0, 1); return x * x * (3 - 2 * x) end
 local function raizDe(c) return c and c:FindFirstChild("HumanoidRootPart") end
@@ -207,7 +200,6 @@ local function disparar(def, atk, dir)
 	animar(atk, "atacando").ponto = ponto
 	E.som("Esquiva", raizDe(def))
 	if meu then
-		texto.Text = "COUNTER!"
 		if C.CameraCinematica then
 			cine = { def = def, atk = atk, dir = dir, t0 = os.clock() }
 			workspace.CurrentCamera.CameraType = Enum.CameraType.Scriptable
@@ -268,11 +260,9 @@ evento.OnClientEvent:Connect(function(acao, x, y, z)
 		E.som("Postura", raizDe(x))
 		local r = raizDe(x)
 		E.ondaDeChoque(CFrame.new(r.Position - Vector3.new(0, 2.7, 0)) * CFrame.Angles(math.pi / 2, 0, 0), 1.4, y, z and C.Cor or C.CorExtra, 0.08)
-		if x == eu.Character and z then texto.Text = "REVERSAL!" end
 	elseif acao == "Falhou" and x and anims[x] then
 		animar(x, "falhou")
 		if x == eu.Character then
-			texto.Text = ""
 			recarga = os.clock() + C.RecargaErro
 		end
 	elseif acao == "Disparar" and x and y then
@@ -287,7 +277,7 @@ evento.OnClientEvent:Connect(function(acao, x, y, z)
 		E.quique(x, y)
 	elseif acao == "Cancelar" and x then
 		limpar(x)
-		if cine and (cine.def == x or cine.atk == x) then fimCamera(); fimLento(); texto.Text = "" end
+		if cine and (cine.def == x or cine.atk == x) then fimCamera(); fimLento() end
 	elseif acao == "Recusado" then
 		recarga = os.clock() + 0.3
 	end
@@ -305,7 +295,6 @@ RunService.PreSimulation:Connect(function(dt)
 				limpar(a.alvo) -- encerra a pose de ataque sem simular arremesso
 				if participa(char, a.alvo) then
 					task.delay(0.4, fimCamera)
-					task.delay(0.9, function() texto.Text = "" end)
 				end
 			end
 		end
@@ -357,7 +346,7 @@ RunService:BindToRenderStep("CounterCamera", Enum.RenderPriority.Camera.Value + 
 end)
 
 eu.CharacterAdded:Connect(function()
-	texto.Text, recarga = "", 0
+	recarga = 0
 	fimLento()
 	fimCamera()
 end)
