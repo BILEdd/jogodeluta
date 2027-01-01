@@ -83,24 +83,6 @@ local function liberarTudo(lista)
 	table.clear(lista)
 end
 
-local function arremessar(alvo, defensor, dir, nocaute)
-	return CombatResolver.launch(alvo, defensor, dir, {
-		forwardSpeed = C.LancarFrente,
-		upSpeed = C.LancarCima,
-		duration = 0.7,
-		gravity = 75,
-		wallBounce = 22,
-		wallUp = 14,
-		wallEvent = "Parede",
-		landEvent = "Queda",
-		hoverDuration = 0.9,
-		hoverForward = 16,
-		hoverY = -12,
-		knockout = nocaute,
-		remote = evento,
-	})
-end
-
 local function contraAtacar(plr, def, atk, especial, lista)
 	local dh, dr = vivo(def)
 	local ah, ar = vivo(atk)
@@ -136,7 +118,7 @@ local function contraAtacar(plr, def, atk, especial, lista)
 	if not esperar(T.hitstop) then return end
 	liberar(atk, lista[atk])
 	lista[atk] = nil
-	arremessar(atk, def, dir, nocaute)
+	-- O contra-ataque mantém o acerto, mas não lança o atacante.
 	if not esperar(T.livre - T.impacto - T.hitstop) then return end
 	liberarTudo(lista)
 	def:SetAttribute("UltimoAcertoEm", agora()) -- você recupera a iniciativa
