@@ -396,10 +396,18 @@ function CombatCore.applyStun(target: Model, humanoid: Humanoid, duration: numbe
 
 	if target:GetAttribute("CombatSavedWalkSpeed") == nil then
 		target:SetAttribute("CombatSavedWalkSpeed", humanoid.WalkSpeed)
+	end
+	if target:GetAttribute("CombatSavedJumpPower") == nil then
 		target:SetAttribute("CombatSavedJumpPower", humanoid.JumpPower)
 	end
+	if target:GetAttribute("CombatSavedJumpHeight") == nil then
+		target:SetAttribute("CombatSavedJumpHeight", humanoid.JumpHeight)
+	end
 	humanoid.WalkSpeed = 0
+	-- Humanoids podem usar JumpPower ou JumpHeight. Zerar ambos impede
+	-- que um modo de salto alternativo ignore o stun.
 	humanoid.JumpPower = 0
+	humanoid.JumpHeight = 0
 
 	local serial = (CombatCore._stunSerial[target] or 0) + 1
 	CombatCore._stunSerial[target] = serial
@@ -415,15 +423,20 @@ function CombatCore.applyStun(target: Model, humanoid: Humanoid, duration: numbe
 			return
 		end
 		local speed = target:GetAttribute("CombatSavedWalkSpeed")
-		local jump = target:GetAttribute("CombatSavedJumpPower")
+		local jumpPower = target:GetAttribute("CombatSavedJumpPower")
+		local jumpHeight = target:GetAttribute("CombatSavedJumpHeight")
 		if type(speed) == "number" then
 			humanoid.WalkSpeed = speed
 		end
-		if type(jump) == "number" then
-			humanoid.JumpPower = jump
+		if type(jumpPower) == "number" then
+			humanoid.JumpPower = jumpPower
+		end
+		if type(jumpHeight) == "number" then
+			humanoid.JumpHeight = jumpHeight
 		end
 		target:SetAttribute("CombatSavedWalkSpeed", nil)
 		target:SetAttribute("CombatSavedJumpPower", nil)
+		target:SetAttribute("CombatSavedJumpHeight", nil)
 	end
 	task.delay(math.max(untilTime - now(), 0), restore)
 end
