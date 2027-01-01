@@ -15,7 +15,7 @@ local E = require(mod:WaitForChild("Efeitos"))
 local evento = mod:WaitForChild("Evento")
 local eu = Players.LocalPlayer
 
-local anims, luvas = {}, {}
+local anims = {}
 local controleAnimacao = {} :: { [Model]: boolean }
 local recarga, tremor, fov = 0, 0, 0
 local fovBase, cine, lento = nil, nil, nil
@@ -27,30 +27,6 @@ local function participa(a, b) return a == eu.Character or b == eu.Character end
 
 local function maoDe(char, nome)
 	return char:FindFirstChild(nome .. "Hand") or char:FindFirstChild(nome .. " Arm")
-end
-
--- ===== Luvas de boxe (visuais) =====
-local function tirarLuvas(char)
-	for _, p in luvas[char] or {} do p:Destroy() end
-	luvas[char] = nil
-end
-local function porLuvas(char)
-	tirarLuvas(char)
-	luvas[char] = {}
-	for _, lado in { "Left", "Right" } do
-		local mao = maoDe(char, lado)
-		if mao then
-			local l = Instance.new("Part")
-			l.Shape, l.Size, l.Color = Enum.PartType.Ball, Vector3.one * 1.15, C.Luvas
-			l.Material, l.CanCollide, l.CanQuery, l.CanTouch, l.Massless = Enum.Material.SmoothPlastic, false, false, false, true
-			local w = Instance.new("Weld")
-			w.Part0, w.Part1 = mao, l
-			w.C0 = CFrame.new(0, mao.Name:find("Arm") and -1 or -0.15, 0)
-			w.Parent = l
-			l.Parent = E.Pasta
-			table.insert(luvas[char], l)
-		end
-	end
 end
 
 local function fimCamera()
@@ -97,7 +73,6 @@ local function limpar(char: Model)
 	if a then
 		for _, j in a.juntas do j.Transform = CFrame.identity end
 		anims[char] = nil
-		tirarLuvas(char)
 	end
 	liberarJuntas(char)
 end
@@ -219,7 +194,6 @@ local function disparar(def, atk, dir)
 	local cabeca = def:FindFirstChild("Head")
 	local ponto = cabeca and cabeca.Position - dir * 0.7
 	local meu = participa(def, atk)
-	porLuvas(def)
 	animar(def, "contra").alvo = atk
 	animar(atk, "atacando").ponto = ponto
 	E.som("Esquiva", raizDe(def))
@@ -280,7 +254,6 @@ end)
 evento.OnClientEvent:Connect(function(acao, x, y, z)
 	if acao == "Postura" and x then
 		assumirJuntas(x)
-		porLuvas(x)
 		animar(x, "postura")
 		E.som("Postura", raizDe(x))
 		local r = raizDe(x)
