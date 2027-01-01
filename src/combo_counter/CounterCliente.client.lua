@@ -302,7 +302,7 @@ RunService.PreSimulation:Connect(function(dt)
 			if antes < T.impacto and a.t >= T.impacto and a.alvo then impacto(char, a.alvo) end
 			local solta = T.impacto + T.hitstop
 			if antes < solta and a.t >= solta and a.alvo and anims[a.alvo] then
-				animar(a.alvo, "voando")
+				limpar(a.alvo) -- encerra a pose de ataque sem simular arremesso
 				if participa(char, a.alvo) then
 					task.delay(0.4, fimCamera)
 					task.delay(0.9, function() texto.Text = "" end)

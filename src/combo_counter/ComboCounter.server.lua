@@ -83,24 +83,6 @@ local function liberarTudo(lista)
 	table.clear(lista)
 end
 
-local function arremessar(alvo, defensor, dir, nocaute)
-	return CombatResolver.launch(alvo, defensor, dir, {
-		forwardSpeed = C.LancarFrente,
-		upSpeed = C.LancarCima,
-		duration = 0.7,
-		gravity = 75,
-		wallBounce = 22,
-		wallUp = 14,
-		wallEvent = "Parede",
-		landEvent = "Queda",
-		hoverDuration = 0.9,
-		hoverForward = 16,
-		hoverY = -12,
-		knockout = nocaute,
-		remote = evento,
-	})
-end
-
 local function contraAtacar(plr, def, atk, especial, lista)
 	local dh, dr = vivo(def)
 	local ah, ar = vivo(atk)
@@ -129,14 +111,14 @@ local function contraAtacar(plr, def, atk, especial, lista)
 
 	if not esperar(T.impacto) or not vivo(atk) then return end
 	local dano = (CombatDamage.get("Counter").damage or C.Dano) * (especial and C.BonusGolpeEspecial or 1)
-	local _, nocaute = CombatResolver.applyHit(def, atk, {
+	CombatResolver.applyHit(def, atk, {
 		damage = dano, kind = "Counter", nonlethal = true, ignoreForceField = true,
 		ignoreBlock = true, checkCounter = false, applyKnockback = false,
 	})
 	if not esperar(T.hitstop) then return end
 	liberar(atk, lista[atk])
 	lista[atk] = nil
-	arremessar(atk, def, dir, nocaute)
+	-- O contra-ataque mantém o acerto, mas não lança o atacante.
 	if not esperar(T.livre - T.impacto - T.hitstop) then return end
 	liberarTudo(lista)
 	def:SetAttribute("UltimoAcertoEm", agora()) -- você recupera a iniciativa

@@ -100,25 +100,6 @@ local function procurar(plr, char, raiz, dir)
 	return alvos[1]
 end
 
--- Lançamento usa o mesmo executor físico de todos os outros golpes.
-local function arremessar(alvo, atacante, dir, nocaute)
-	return CombatResolver.launch(alvo, atacante, dir, {
-		forwardSpeed = C.ArremessoFrente,
-		upSpeed = C.ArremessoCima,
-		duration = 0.65,
-		gravity = 80,
-		wallBounce = 22,
-		wallUp = 14,
-		wallEvent = "Parede",
-		landEvent = "Quique",
-		hoverDuration = 0.2 + C.TempoSuspenso,
-		hoverForward = C.QuiqueFrente,
-		hoverY = -3,
-		knockout = nocaute,
-		remote = evento,
-	})
-end
-
 local function contraAtacado(atacante, alvo)
 	return CombatResolver.tryCounter(atacante, alvo)
 end
@@ -200,30 +181,21 @@ local function executar(plr, char, dir, combo, lista)
 		colocar()
 	end
 
-	-- 5. ARREMESSO
+	-- 5. GOLPE FINAL: mantém dano e stun, sem erguer nem lançar o alvo.
 	if not ate(S.puxar) then return end
-	evento:FireAllClients("Arremesso", char, alvo, dir)
-	local inicio = posV
-	local e0 = os.clock()
-	while os.clock() - e0 < C.TempoErguer do
-		RunService.Heartbeat:Wait()
-		if not ok() or not vivo(alvo) then return end
-		local k = math.clamp((os.clock() - e0 - 0.12) / (C.TempoErguer - 0.12), 0, 1)
-		local p = inicio + Vector3.yAxis * (k * k * 3.6) + dir * (k * k * 1.4)
-		vr.CFrame = CFrame.lookAt(p, p - dir)
-	end
 	local dano = (CombatDamage.get("Starter").damage or C.DanoArremesso) * escala
-	local _, nocaute = CombatResolver.applyHit(char, alvo, {
+	CombatResolver.applyHit(char, alvo, {
 		damage = dano, kind = "Starter", step = S.puxar, nonlethal = true, ignoreForceField = true,
 		ignoreBlock = true, checkCounter = false, applyKnockback = false,
 	})
 	liberar(alvo, lista[alvo])
 	lista[alvo] = nil
-	arremessar(alvo, char, dir, nocaute)
+	evento:FireAllClients("Cancelar", alvo)
 
 	if not esperar(C.LivreApos) then return end
 	liberar(char, lista[char])
 	lista[char] = nil
+	evento:FireAllClients("Cancelar", char)
 	char:SetAttribute("UltimoAcertoEm", agora()) -- abre a continuação do combo
 	return true
 end
