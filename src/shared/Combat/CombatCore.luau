@@ -540,10 +540,6 @@ function CombatCore.applyHit(attacker: any, target: Model, spec: { [string]: any
 	if not spec.ignoreForceField and target:FindFirstChildOfClass("ForceField") then
 		return false, false, false
 	end
-	if attackerModel and spec.checkCounter ~= false and CombatCore.tryCounter(attackerModel, target) then
-		return false, false, false
-	end
-
 	-- controle de acerto unico por golpe/alvo
 	if attackerModel and spec.kind and not spec.skipClaim then
 		if spec.step and not CombatCore.claimStep(attackerModel, target, spec.kind, spec.step) then
@@ -561,6 +557,14 @@ function CombatCore.applyHit(attacker: any, target: Model, spec: { [string]: any
 		and spec.breakBlock ~= true and spec.ignoreBlock ~= true
 	local baseDamage = math.max(0, tonumber(spec.damage) or 0)
 	local damage = baseDamage * (if blocked then (spec.blockFactor or CombatDamage.BlockFactor) else 1)
+
+	-- O Counter só responde a um acerto que realmente causaria dano.
+	-- A validação acontece antes de alterar a vida, então o golpe original é anulado.
+	if damage > 0 and attackerModel and spec.checkCounter ~= false
+		and CombatCore.tryCounter(attackerModel, target) then
+		return false, false, false
+	end
+
 	local knockout = humanoid.Health - damage <= 0
 
 	local knock = Vector3.zero
