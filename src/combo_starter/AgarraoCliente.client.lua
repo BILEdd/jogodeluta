@@ -14,13 +14,6 @@ local anims = {}
 local recarga, tremor, fov = 0, 0, 0
 local fovBase, cine = nil, nil
 
-local gui = Instance.new("ScreenGui")
-gui.Name, gui.ResetOnSpawn, gui.Parent = "AgarraoUI", false, eu:WaitForChild("PlayerGui")
-local texto = Instance.new("TextLabel")
-texto.BackgroundTransparency, texto.AnchorPoint, texto.Position = 1, Vector2.new(0.5, 0), UDim2.fromScale(0.5, 0.18)
-texto.Size, texto.Font, texto.TextSize = UDim2.fromOffset(360, 56), Enum.Font.GothamBlack, 30
-texto.TextColor3, texto.TextStrokeColor3, texto.TextStrokeTransparency = C.CorNucleo, C.CorExtra, 0
-texto.Text, texto.Parent = "", gui
 
 local function suave(x) x = math.clamp(x, 0, 1); return x * x * (3 - 2 * x) end
 local function participa(a, b) return a == eu.Character or b == eu.Character end
@@ -257,7 +250,6 @@ local function impactoSoco(autor, vit, i)
 	if participa(autor, vit) then
 		tremor = math.max(tremor, g.forca * 0.3)
 		fov = -g.forca * 1.5
-		texto.Text, texto.TextSize = i .. (i == 1 and " GOLPE" or " GOLPES"), 24 + i * 2
 	end
 end
 
@@ -281,8 +273,6 @@ evento.OnClientEvent:Connect(function(acao, x, y, z)
 	if acao == "Aproximar" and x then
 		if x == eu.Character then
 			recarga = os.clock() + C.Recarga
-			texto.Text = z and "EXTENDER!" or ""
-			texto.TextSize = 30
 		end
 		animar(x, "aproximar")
 		E.ativar(x, 0.2)
@@ -318,7 +308,6 @@ evento.OnClientEvent:Connect(function(acao, x, y, z)
 			if participa(x, y) then
 				tremor, fov = 1.6, -14
 				task.delay(C.LivreApos, fimCamera)
-				task.delay(1.2, function() texto.Text = "" end)
 			end
 		end)
 	elseif acao == "Quique" and x and raizDe(x) then
@@ -335,7 +324,7 @@ evento.OnClientEvent:Connect(function(acao, x, y, z)
 		animar(x, "errou")
 	elseif acao == "Cancelar" and x then
 		limpar(x)
-		if cine and (cine.autor == x or cine.vitima == x) then fimCamera(); texto.Text = "" end
+		if cine and (cine.autor == x or cine.vitima == x) then fimCamera() end
 	elseif acao == "Recusado" then
 		recarga = os.clock() + 0.3
 	end
@@ -381,6 +370,5 @@ RunService:BindToRenderStep("AgarraoCamera", Enum.RenderPriority.Camera.Value + 
 end)
 
 eu.CharacterAdded:Connect(function()
-	texto.Text = ""
 	fimCamera()
 end)
