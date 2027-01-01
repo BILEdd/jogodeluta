@@ -20,6 +20,7 @@ type Rig = {
 	written: { [Instance]: CFrame },
 	joints: { [string]: any },
 	refresh: number,
+	externalPoseCount: number,
 }
 
 local AnimationController = {}
@@ -78,7 +79,7 @@ end
 local function getRig(character: Model): Rig
 	local rig = rigs[character]
 	if not rig then
-		local created: Rig = { action = nil, cf = {}, w = {}, written = {}, joints = {}, refresh = 0 }
+		local created: Rig = { action = nil, cf = {}, w = {}, written = {}, joints = {}, refresh = 0, externalPoseCount = 0 }
 		rigs[character] = created
 		return created
 	end
@@ -116,7 +117,43 @@ function AnimationController.stop(character: Model)
 	end
 end
 
+-- Dá controle exclusivo das juntas a uma animação procedural externa, como o Counter.
+-- Evita que o ciclo normal de Idle/Hit sobrescreva as poses especiais no mesmo frame.
+function AnimationController.suspend(character: Model)
+	local rig = getRig(character)
+	rig.externalPoseCount += 1
+	if rig.externalPoseCount > 1 then
+		return
+	end
+	-- Descarta qualquer ação anterior; eventos novos, como a reação do alvo, ainda podem iniciar outra.
+	rig.action = nil
+	for joint, last in rig.written do
+		if joint.Parent and joint.Transform:FuzzyEq(last, 1e-4) then
+			joint.Transform = CFrame.identity
+		end
+	end
+	table.clear(rig.written)
+	table.clear(rig.cf)
+	table.clear(rig.w)
+end
+
+function AnimationController.resume(character: Model)
+	local rig = rigs[character]
+	if not rig then
+		return
+	end
+	rig.externalPoseCount = math.max(rig.externalPoseCount - 1, 0)
+	if rig.externalPoseCount == 0 then
+		table.clear(rig.written)
+		table.clear(rig.cf)
+		table.clear(rig.w)
+	end
+end
+
 local function step(character: Model, rig: Rig, dt: number)
+	if rig.externalPoseCount > 0 then
+		return
+	end
 	local now = os.clock()
 	if now > rig.refresh then
 		rig.refresh = now + 1

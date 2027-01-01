@@ -4,6 +4,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local Debris = game:GetService("Debris")
 
+local client = script.Parent:WaitForChild("Client")
+local AnimationController = require(client:WaitForChild("Controllers"):WaitForChild("AnimationController"))
+
 local mod = ReplicatedStorage:WaitForChild("GolpeCounter")
 local C = require(mod:WaitForChild("Config"))
 local T = require(mod:WaitForChild("Tempos"))
@@ -13,6 +16,7 @@ local evento = mod:WaitForChild("Evento")
 local eu = Players.LocalPlayer
 
 local anims, luvas = {}, {}
+local controleAnimacao = {} :: { [Model]: boolean }
 local recarga, tremor, fov = 0, 0, 0
 local fovBase, cine, lento = nil, nil, nil
 
@@ -72,12 +76,30 @@ local function fimLento()
 	Debris:AddItem(cc, 0.22)
 end
 
-local function limpar(char)
-	local a = char and anims[char]
-	if not a then return end
-	for _, j in a.juntas do j.Transform = CFrame.identity end
-	anims[char] = nil
-	tirarLuvas(char)
+local function assumirJuntas(char: Model)
+	if controleAnimacao[char] then
+		return
+	end
+	controleAnimacao[char] = true
+	AnimationController.suspend(char)
+end
+
+local function liberarJuntas(char: Model)
+	if not controleAnimacao[char] then
+		return
+	end
+	controleAnimacao[char] = nil
+	AnimationController.resume(char)
+end
+
+local function limpar(char: Model)
+	local a = anims[char]
+	if a then
+		for _, j in a.juntas do j.Transform = CFrame.identity end
+		anims[char] = nil
+		tirarLuvas(char)
+	end
+	liberarJuntas(char)
 end
 
 local function animar(char, fase)
@@ -192,6 +214,8 @@ local function agressor(a, char)
 end
 
 local function disparar(def, atk, dir)
+	assumirJuntas(def)
+	assumirJuntas(atk)
 	local cabeca = def:FindFirstChild("Head")
 	local ponto = cabeca and cabeca.Position - dir * 0.7
 	local meu = participa(def, atk)
@@ -255,6 +279,7 @@ end)
 
 evento.OnClientEvent:Connect(function(acao, x, y, z)
 	if acao == "Postura" and x then
+		assumirJuntas(x)
 		porLuvas(x)
 		animar(x, "postura")
 		E.som("Postura", raizDe(x))
@@ -285,7 +310,7 @@ end)
 
 RunService.PreSimulation:Connect(function(dt)
 	for char, a in anims do
-		if not raizDe(char) then anims[char] = nil; tirarLuvas(char); continue end
+		if not raizDe(char) then limpar(char); continue end
 		local antes = a.t
 		a.t += dt
 		if a.fase == "contra" then
@@ -346,6 +371,9 @@ RunService:BindToRenderStep("CounterCamera", Enum.RenderPriority.Camera.Value + 
 end)
 
 eu.CharacterAdded:Connect(function()
+	for char in table.clone(controleAnimacao) do
+		limpar(char)
+	end
 	recarga = 0
 	fimLento()
 	fimCamera()
