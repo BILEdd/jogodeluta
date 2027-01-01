@@ -1,41 +1,47 @@
-# Blender assets — Manopla de Rua
+# Luva Astral — manoplas do Pulso Astral
 
-Recomendado: Blender 4.2 ou superior com o exportador FBX habilitado.
+Este é o modelo 3D de referência das luvas equipadas no estilo **Pulso Astral**.
+A fonte editável fica em `LuvaAstral.blend`; a especificação de peças e posições fica
+em `glove_spec.py`.
 
-## Geração
+## Direção visual
+
+- Armadura mecânica preta e grafite, com placas sobrepostas e bordas chanfradas.
+- Detalhes metálicos dourados nas juntas, garras e contorno do núcleo.
+- Núcleo circular ciano luminoso no dorso de cada mão.
+- Linhas de energia ciano e pequenos acentos violetas no antebraço.
+- Braçadeira robusta envolvendo o antebraço, com placas segmentadas e estrutura lateral.
+- Par simétrico: a luva esquerda é espelhada a partir da direita.
+
+## Gerar os arquivos
+
 Na raiz do projeto, execute:
 
-    blender -b -P assets/blender/build_assets.py
-    blender -b -P assets/blender/render_previews.py
+```bash
+blender -b -P assets/blender/build_assets.py
+blender -b -P assets/blender/render_previews.py
+```
 
-O gerador cria a braçadeira cosmética em Blender, a biblioteca de meshes de impacto e atualiza src/shared/Config/GloveData.luau.
+O gerador atualiza:
+- `assets/models/LuvaAstral.fbx`: modelo para importar no Roblox Studio.
+- `assets/blender/LuvaAstral.blend`: fonte editável com materiais e geometria.
+- `src/shared/Config/GloveData.luau`: posições, escalas e nomes usados pelo jogo.
 
-## Direção da braçadeira
-- Base de couro marrom escuro com variações de desgaste.
-- Bandagens de linho cru.
-- Placas sobrepostas de aço escurecido.
-- Rebites e pequenas fivelas em bronze envelhecido.
-- Faixa estreita de tecido vermelho queimado.
-- Sem núcleo luminoso, placas holográficas ou partes funcionais de corrente.
+## Ativar o modelo detalhado no Roblox Studio
 
-O arquivo .blend mantém os materiais procedurais, ruído e relevo para edição. O FBX é a versão para importar no Roblox Studio; revise escala, pivôs e materiais após a importação.
+O FBX não é carregado automaticamente pelo Rojo. Para usar a geometria 3D em jogo:
 
-## Biblioteca VFX
-PulsoAstralVFX.fbx contém:
-- FX_HitArc e FX_HitAccent para riscos de impacto.
-- FX_BlockGuard para contato de bloqueio.
-- FX_DashRibbon para rastros de movimento.
-- FX_Skill1, FX_Skill2_A/B e FX_Skill3 para variações de golpes.
-- FX_Skill4_Outer, FX_Skill4_Inner e FX_Skill4_Sigil para a sequência final.
+1. Abra o Roblox Studio e use **3D Importer** para importar `assets/models/LuvaAstral.fbx`.
+2. Preserve os nomes das 22 meshes importadas (11 por lado).
+3. Coloque o Model resultante em `ReplicatedStorage > PulsoAstralAssets > LuvaAstral`.
+4. Execute Play e confira o encaixe no avatar R15.
 
-Os meshes usam materiais foscos de papel, poeira e vermelho escuro; as partículas do Roblox completam poeira e pequenas faíscas.
+Os nomes importados precisam corresponder aos nomes da tabela `Meshes` em
+`src/shared/Config/GloveData.luau`. O `GloveBuilder` só ativa o FBX quando todos
+estão presentes. Se faltar qualquer mesh, ele usa o fallback feito de Parts e mostra
+no Output quais nomes precisam ser importados.
 
-## Importação no Roblox
-1. Rode os dois comandos Blender.
-2. Importe LuvaAstral.fbx pelo 3D Importer.
-3. Preserve os nomes das meshes dentro de ReplicatedStorage/PulsoAstralAssets/LuvaAstral.
-4. Importe PulsoAstralVFX.fbx para ReplicatedStorage/PulsoAstralAssets/VFX, preservando os nomes FX_*.
-5. Confira encaixe e escala no rig R15.
-6. Execute Play e revise o Output.
+## Observação
 
-Os scripts produzem fontes editáveis. Eles não fazem upload automático de modelos ou animações para o Roblox.
+O Combo Counter não deve criar luvas esféricas temporárias: o personagem já deve manter
+a manopla do estilo Pulso Astral durante a postura e o contra-ataque.
