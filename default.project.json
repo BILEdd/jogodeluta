@@ -11,6 +11,9 @@
       "Shared": {
         "$path": "src/shared"
       },
+      "PulsoAstralAssets": {
+        "$path": "assets/roblox"
+      },
       "GolpeAgarrao": {
         "$path": "src/combo_starter/GolpeAgarrao"
       },
