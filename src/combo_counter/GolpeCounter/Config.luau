@@ -15,7 +15,6 @@ return {
 	LancarFrente = 40,
 	LancarCima = 20,
 
-	ModoTreino = true,       -- só no Studio: bonecos próximos "atacam" quando você usa R
 
 	CameraCinematica = false,
 	TremorCamera = 1,

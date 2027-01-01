@@ -187,19 +187,6 @@ evento.OnServerEvent:Connect(function(plr, acao)
 		evento:FireAllClients("Falhou", char)
 	end)
 
-	-- treino (só no Studio): o boneco mais próximo ataca você
-	if C.ModoTreino and RunService:IsStudio() then
-		task.delay(0.12, function()
-			if posturas[plr] ~= p then return end
-			for _, h in workspace:GetDescendants() do
-				if h:IsA("Humanoid") and h.Parent ~= char and not Players:GetPlayerFromCharacter(h.Parent) then
-					local alvoDummy = h.Parent
-					local r = alvoDummy and alvoDummy:FindFirstChild("HumanoidRootPart")
-					if r and alvoDummy:IsA("Model") and (r.Position - raiz.Position).Magnitude <= 9 and tentar(alvoDummy, char) then return end
-				end
-			end
-		end)
-	end
 end)
 
 Players.PlayerRemoving:Connect(function(plr)
