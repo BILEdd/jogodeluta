@@ -1,7 +1,7 @@
 --!strict
 -- Texturas de VFX.
--- rbxasset:// já vem no cliente do Roblox e funciona no Play sem upload.
--- KenneyIds usa o pack CC0 publicado na conta do Studio.
+-- PulsoLocal: desenhos originais + Kenney CC0 copiados para content/textures/pulsoastral do Studio.
+-- KenneyIds: pack CC0 já publicado. Textures: fallback nativo do Roblox.
 local EffectsConfig = {
 	Colors = {
 		Grafite = Color3.fromRGB(34, 37, 48),
@@ -43,6 +43,29 @@ local EffectsConfig = {
 		Flare = "rbxassetid://73522944101189",
 		Scorch = "rbxassetid://75750759002367",
 	},
+	PulsoLocal = {
+		Flare = "rbxasset://textures/pulsoastral/AstralFlare.png",
+		Glow = "rbxasset://textures/pulsoastral/AstralGlow.png",
+		Slash = "rbxasset://textures/pulsoastral/AstralSlash.png",
+		Claw = "rbxasset://textures/pulsoastral/AstralClaw.png",
+		Spark = "rbxasset://textures/pulsoastral/AstralStreak.png",
+		Streak = "rbxasset://textures/pulsoastral/AstralStreak.png",
+		Twirl = "rbxasset://textures/pulsoastral/AstralTwirl.png",
+		Star = "rbxasset://textures/pulsoastral/AstralStar.png",
+		Ring = "rbxasset://textures/pulsoastral/AstralRing.png",
+		Dirt = "rbxasset://textures/pulsoastral/AstralDust.png",
+		Smoke = "rbxassetid://131981848588015",
+		Trail = "rbxasset://textures/pulsoastral/AstralTrail.png",
+		Hex = "rbxasset://textures/pulsoastral/AstralHex.png",
+		Impact = "rbxasset://textures/pulsoastral/AstralImpact.flipbook.png",
+		Magic = "rbxasset://textures/pulsoastral/magic_03.png",
+		Muzzle = "rbxasset://textures/pulsoastral/muzzle_01.png",
+		KenneySlash = "rbxasset://textures/pulsoastral/slash_02.png",
+		KenneyStar = "rbxasset://textures/pulsoastral/star_05.png",
+		Light = "rbxasset://textures/pulsoastral/light_02.png",
+		Trace = "rbxasset://textures/pulsoastral/trace_04.png",
+		Circle = "rbxasset://textures/pulsoastral/circle_03.png",
+	},
 }
 
 local KenneyAlias = {
@@ -53,6 +76,19 @@ local KenneyAlias = {
 	Implosion = "Magic",
 	Shockwave = "Slash",
 	Fire = "Flare",
+	Streak = "Spark",
+	Star = "Flare",
+	Ring = "Twirl",
+	Claw = "Slash",
+	Trail = "Flare",
+	Hex = "Twirl",
+	Impact = "Flare",
+	Muzzle = "Flare",
+	KenneySlash = "Slash",
+	KenneyStar = "Flare",
+	Light = "Flare",
+	Trace = "Slash",
+	Circle = "Twirl",
 }
 
 local NativeFallback = {
@@ -62,15 +98,30 @@ local NativeFallback = {
 	Twirl = "Vortex",
 	Flare = "Glow",
 	Scorch = "Fire",
+	Star = "Glow",
+	Ring = "Shockwave",
+	Claw = "Shockwave",
+	Trail = "Glow",
+	Hex = "Vortex",
+	Impact = "Glow",
+	Streak = "Sparks",
 }
 
 function EffectsConfig.texture(kind: string): string
+	local localTex = (EffectsConfig.PulsoLocal :: any)[kind]
+	if type(localTex) == "string" and localTex ~= "" then
+		return localTex
+	end
 	local uploaded = (EffectsConfig.KenneyIds :: any)[kind]
 	if type(uploaded) == "string" and uploaded ~= "" then
 		return uploaded
 	end
 	local alias = KenneyAlias[kind]
 	if alias then
+		localTex = (EffectsConfig.PulsoLocal :: any)[alias]
+		if type(localTex) == "string" and localTex ~= "" then
+			return localTex
+		end
 		uploaded = (EffectsConfig.KenneyIds :: any)[alias]
 		if type(uploaded) == "string" and uploaded ~= "" then
 			return uploaded

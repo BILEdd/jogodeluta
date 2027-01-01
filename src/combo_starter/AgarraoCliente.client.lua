@@ -285,6 +285,7 @@ evento.OnClientEvent:Connect(function(acao, x, y, z)
 			texto.TextSize = 30
 		end
 		animar(x, "aproximar")
+		E.ativar(x, 0.2)
 		E.investida(x, y, 0.16)
 		E.som("Avanco", raizDe(x))
 	elseif acao == "Agarrar" and x and y then
@@ -293,7 +294,11 @@ evento.OnClientEvent:Connect(function(acao, x, y, z)
 		E.som("Agarrar", raizDe(y))
 		for _, lado in { "D", "E" } do
 			local p = ombroDe(y, lado)
-			if p then E.golpe(p, z, 1, false) end
+			if p then
+				if E.presa then
+					E.presa(p, z)
+				end
+			end
 		end
 		if participa(x, y) then
 			tremor = 0.5

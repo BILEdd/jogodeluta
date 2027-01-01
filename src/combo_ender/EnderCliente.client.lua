@@ -122,7 +122,11 @@ local function atacante(a, char, dt)
 		if a.fx <= 0 and k < 1 then
 			a.fx = 0.07
 			local mao = punho(char, "D")
-			E.golpe(mao, -char.HumanoidRootPart.CFrame.LookVector, 1, false)
+			if E.carga then
+				E.carga(mao)
+			else
+				E.rastro(mao, mao + char.HumanoidRootPart.CFrame.LookVector * 0.4, char.HumanoidRootPart.CFrame, { 0, 0.2 }, 1)
+			end
 			tremor = math.max(tremor, participa(char, a.alvo) and k * 0.5 or 0)
 		end
 		return p, 1, t > S.final + 1.5

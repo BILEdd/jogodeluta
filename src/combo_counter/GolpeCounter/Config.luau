@@ -17,7 +17,7 @@ return {
 
 	ModoTreino = true,       -- só no Studio: bonecos próximos "atacam" quando você usa R
 
-	CameraCinematica = true,
+	CameraCinematica = false,
 	TremorCamera = 1,
 	Flashes = true,
 	Cor = Color3.fromRGB(255, 45, 45),

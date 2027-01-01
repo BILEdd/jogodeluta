@@ -104,7 +104,7 @@ local function golpear(plr, s, dir)
 			{
 				maxTargets = C.MaxAlvos,
 				respectTeams = not C.AcertaAliados,
-				excludeInstances = { workspace:FindFirstChild("VFX_Extensor") },
+				excludeInstances = { workspace:FindFirstChild("VFX_Astral") },
 				lineOfSight = true,
 				predicate = function(model, _humanoid, targetRoot)
 					if not inimigo(plr, model) then return false end

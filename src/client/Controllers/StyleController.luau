@@ -1,6 +1,6 @@
 --!strict
--- Par com VFX: VFX.pair deve ser "pulso-clash-5".
--- Gravado junto com VFX.luau. Par pulso-clash-5.
+-- Par com VFX: VFX.pair deve ser "pulso-astral-punch".
+-- Gravado junto com VFX.luau. Par pulso-astral-punch.
 local Players = game:GetService("Players")
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -23,7 +23,7 @@ local SelectionScreen = require(Client.UI.SelectionScreen)
 local StyleController = {}
 local player = Players.LocalPlayer
 local request: RemoteEvent
-local VFX_PAIR = "pulso-clash-5"
+local VFX_PAIR = "pulso-astral-punch"
 
 local function vfxPaired(): boolean
 	return (VFX :: any).pair == VFX_PAIR
@@ -39,6 +39,7 @@ local blocking = false
 local auras: { [Model]: () -> () } = {}
 local serial: { [Model]: number } = {}
 local chargeStarted: { [Model]: number } = {}
+local freezeUntil: { [Model]: number } = {}
 
 local function astral(character: Model): boolean
 	return character:GetAttribute("FightStyle") == "PulsoAstral"
@@ -92,8 +93,18 @@ end
 
 local function after(character: Model, delayTime: number, fn: () -> ())
 	local id = serial[character]
-	task.delay(delayTime, function()
-		if serial[character] == id and character.Parent and character:GetAttribute("PulsoEquipped") then
+	task.spawn(function()
+		local remaining = delayTime
+		while remaining > 0 do
+			local dt = task.wait()
+			if (freezeUntil[character] or 0) <= os.clock() then
+				remaining -= dt
+			end
+		end
+		while (freezeUntil[character] or 0) > os.clock() do
+			task.wait()
+		end
+		if serial[character] == id and character.Parent and (character:GetAttribute("PulsoEquipped") or CollectionService:HasTag(character, "PulsoDummy")) then
 			fn()
 		end
 	end)
@@ -102,6 +113,76 @@ end
 local function handPosition(character: Model): Vector3
 	local hand = character:FindFirstChild("RightHand")
 	return if hand and hand:IsA("BasePart") then hand.Position else character:GetPivot().Position
+end
+
+local HIT_LIMB: { [string]: string } = {
+	Pulse1 = "LeftHand",
+	Pulse2 = "RightHand",
+	Pulse3 = "LeftHand",
+	Pulse4 = "RightFoot",
+	Punch = "LeftHand",
+	NPC = "LeftHand",
+}
+
+local PULSE4_BODY = {
+	"LeftLowerLeg",
+	"RightLowerLeg",
+	"LeftUpperLeg",
+	"RightUpperLeg",
+	"LowerTorso",
+	"LeftFoot",
+	"RightFoot",
+	"Left Leg",
+	"Right Leg",
+}
+
+local function closestBody(victim: Model, origin: Vector3, names: { string }): BasePart?
+	local best: BasePart? = nil
+	local bestDist = math.huge
+	for _, name in names do
+		local part = victim:FindFirstChild(name)
+		if part and part:IsA("BasePart") then
+			local dist = (part.Position - origin).Magnitude
+			if dist < bestDist then
+				best = part
+				bestDist = dist
+			end
+		end
+	end
+	return best
+end
+
+local function hitPoint(victim: Model, data: any): Vector3
+	local root = victim:FindFirstChild("HumanoidRootPart")
+	local torso = victim:FindFirstChild("UpperTorso") or victim:FindFirstChild("Torso")
+	local origin: Vector3? = nil
+	local attacker = data and data.attacker
+	if attacker then
+		local limbName = HIT_LIMB[data.kind]
+		local limb = limbName and attacker:FindFirstChild(limbName)
+		if limb and limb:IsA("BasePart") then
+			origin = limb.Position
+		else
+			local attackerRoot = attacker:FindFirstChild("HumanoidRootPart")
+			if attackerRoot and attackerRoot:IsA("BasePart") then
+				origin = attackerRoot.Position
+			end
+		end
+	end
+	local body: BasePart? = nil
+	if data and data.kind == "Pulse4" and origin then
+		body = closestBody(victim, origin, PULSE4_BODY)
+	end
+	if not body then
+		body = if torso and torso:IsA("BasePart") then torso elseif root and root:IsA("BasePart") then root else nil
+	end
+	if not body then
+		return victim:GetPivot().Position
+	end
+	if origin then
+		return body:GetClosestPointOnSurface(origin)
+	end
+	return body.Position
 end
 
 local events: { [string]: (Model, any, boolean) -> () } = {}
@@ -188,6 +269,9 @@ function events.Pulse(character, data, mine)
 	local limbName = if combo == 4 then "RightFoot" elseif combo == 2 then "RightHand" else "LeftHand"
 	AnimationController.play(character, name)
 	if astral(character) and vfxPaired() and type((VFX :: any).pulseTrail) == "function" then
+		if type((VFX :: any).pulsePrep) == "function" then
+			VFX.pulsePrep(character, combo)
+		end
 		VFX.pulseTrail(character, combo, AnimationData[name].length * 0.7)
 		after(character, AnimationData[name].markers.impact, function()
 			if type((VFX :: any).pulseSwing) == "function" then
@@ -212,10 +296,12 @@ function events.ChargeStart(character, _, mine)
 	local id = bump(character)
 	chargeStarted[character] = os.clock()
 	AnimationController.play(character, "Charge", nil, true)
-	VFX.gather(function()
-		return handPosition(character)
-	end, StyleConfig.ChargeMax, function()
-		return serial[character] == id and character.Parent ~= nil
+	after(character, AnimationData.Charge.markers.gather, function()
+		VFX.gather(function()
+			return handPosition(character)
+		end, StyleConfig.ChargeMax, function()
+			return serial[character] == id and character.Parent ~= nil
+		end)
 	end)
 	if mine then
 		chargeConfirmed = true
@@ -276,7 +362,7 @@ function events.Special(character, _, mine)
 	AnimationController.play(character, "Special")
 	local marks = AnimationData.Special.markers
 	for i = 1, 8 do
-		after(character, marks["h" .. i] - 0.05, function()
+		after(character, marks["h" .. i], function()
 			local combo = if i % 2 == 0 then 1 else 2
 			VFX.trail(character, 0.12, if combo == 2 then "RightHand" else "LeftHand")
 			VFX.swing(character, combo)
@@ -291,19 +377,37 @@ function events.Special(character, _, mine)
 	end)
 	if mine then
 		HUD.flash("Special")
-		CutsceneController.play("Especial")
 	end
 end
 
 function events.DummyAttack(character, data)
 	if not character or not character.Parent then return end
-	AnimationController.play(character, if data and data.animation then data.animation else "Pulse1")
+	bump(character)
+	local name = if data and type(data.animation) == "string" then data.animation else "Pulse1"
+	if not AnimationData[name] then
+		name = "Pulse1"
+	end
+	AnimationController.play(character, name)
+	local combo = tonumber(string.match(name, "^Pulse(%d)$")) or 1
+	local limbName = if combo == 4 then "RightFoot" elseif combo == 2 then "RightHand" else "LeftHand"
+	local anim = AnimationData[name]
+	VFX.trail(character, anim.length * 0.7, limbName)
+	local impact = anim.markers.impact
+	if type(impact) == "number" then
+		after(character, impact, function()
+			VFX.swing(character, combo)
+		end)
+	else
+		VFX.swing(character, combo)
+	end
 end
 
 function events.Arrasto(character, _, mine)
 	bump(character)
 	AnimationController.play(character, "Arrasto")
-	VFX.gravityPull(character)
+	after(character, AnimationData.Arrasto.markers.impact, function()
+		VFX.gravityPull(character)
+	end)
 	if mine then
 		HUD.flash("Arrasto")
 	end
@@ -312,7 +416,9 @@ end
 function events.Cratera(character, _, mine)
 	bump(character)
 	AnimationController.play(character, "Cratera")
-	VFX.gravityCrater(character)
+	after(character, AnimationData.Cratera.markers.impact, function()
+		VFX.gravityCrater(character)
+	end)
 	if mine then
 		HUD.flash("Cratera")
 		shake(1.1)
@@ -322,7 +428,9 @@ end
 function events.Orbe(character, _, mine)
 	bump(character)
 	AnimationController.play(character, "Orbe")
-	VFX.gravityOrb(character)
+	after(character, AnimationData.Orbe.markers.impact, function()
+		VFX.gravityOrb(character)
+	end)
 	if mine then
 		HUD.flash("Orbe")
 	end
@@ -331,7 +439,9 @@ end
 function events.Colapso(character, _, mine)
 	bump(character)
 	AnimationController.play(character, "Colapso")
-	VFX.gravityCollapse(character)
+	after(character, AnimationData.Colapso.markers.impact, function()
+		VFX.gravityCollapse(character)
+	end)
 	if mine then
 		HUD.flash("Colapso")
 		shake(1.4)
@@ -355,14 +465,7 @@ end
 function events.Dash(character, _, mine)
 	bump(character)
 	AnimationController.play(character, "Dash")
-	VFX.trail(character, 0.3, "LeftHand")
-	VFX.trail(character, 0.3, "RightHand")
-	local root = character:FindFirstChild("HumanoidRootPart")
-	if root and root:IsA("BasePart") then
-		VFX.ring(CFrame.new(root.Position - Vector3.new(0, 2.6, 0)), 1, 5, 0.3, Color3.fromRGB(60, 230, 255), 0.25)
-		VFX.dashDust(root.Position - Vector3.new(0, 2.4, 0), -root.CFrame.LookVector)
-		VFX.scratch(root.Position, -root.CFrame.LookVector)
-	end
+	VFX.dash(character)
 	if mine then
 		HUD.flash("Dash")
 		local humanoid = character:FindFirstChildOfClass("Humanoid")
@@ -387,7 +490,10 @@ function events.Hit(victim, data)
 			direction = attackerRoot.CFrame.LookVector
 		end
 	end
-	VFX.hit(root.Position + Vector3.new(0, 0.6, 0), data.kind, data.damage, data.blocked, direction, fromAstral)
+	VFX.hit(hitPoint(victim, data), data.kind, data.damage, data.blocked, direction, fromAstral)
+	if fromAstral and not data.blocked and (data.damage or 0) > 0 then
+		VFX.react(victim, data.kind == "Pulse4" or data.kind == "Ender" or data.kind == "Counter" or data.damage >= 12)
+	end
 	if not data.blocked then
 		local isDummy = CollectionService:HasTag(victim, "PulsoDummy")
 		if mineVictim then
@@ -402,7 +508,9 @@ function events.Hit(victim, data)
 		local heavy = data.kind == "Flash" or data.kind == "Upper" or data.kind == "Pulse4" or data.kind == "Echo"
 		shake(if heavy then 1.2 else 0.3)
 		if data.attacker then
-			AnimationController.freeze(data.attacker, if data.kind == "Flash" then 0.18 elseif heavy then 0.09 else 0.04)
+			local hold = if data.kind == "Flash" then 0.18 elseif heavy then 0.09 else 0.04
+			AnimationController.freeze(data.attacker, hold)
+			freezeUntil[data.attacker] = os.clock() + hold
 		end
 	end
 end
@@ -484,6 +592,9 @@ local function action(name: string)
 		send("Unequip")
 	elseif name == "Quality" then
 		VFX.quality = if VFX.quality == "Alta" then "Baixa" else "Alta"
+		if type((VFX :: any).syncQuality) == "function" then
+			(VFX :: any).syncQuality()
+		end
 		HUD.setQualityText(VFX.quality)
 		resetAuras()
 	end
@@ -493,6 +604,9 @@ function StyleController.start()
 	request = Remotes.get("Request")
 	if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
 		VFX.quality = "Baixa"
+	end
+	if type((VFX :: any).syncQuality) == "function" then
+		(VFX :: any).syncQuality()
 	end
 
 	prepareAttackBridges()

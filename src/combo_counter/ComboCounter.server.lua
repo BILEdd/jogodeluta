@@ -109,7 +109,7 @@ local function contraAtacar(plr, def, atk, especial, lista)
 	dir = dir.Magnitude > 0.1 and dir.Unit or dr.CFrame.LookVector
 	preparar(def, lista)
 	preparar(atk, lista)
-	local params = filtro(def, atk, workspace:FindFirstChild("VFX_Contra"))
+	local params = filtro(def, atk, workspace:FindFirstChild("VFX_Astral"))
 	local posD = noChao(dh, dr, dr.Position, params)
 	if workspace:Raycast(posD, dir * (T.distancia + 1), params) then posD -= dir * T.distancia end
 	local posA = noChao(ah, ar, posD + dir * T.distancia, params)

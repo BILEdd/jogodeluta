@@ -132,7 +132,7 @@ local function executar(plr, char, dir, rapido, lista)
 		local passo = C.VelocidadeInvestida * RunService.Heartbeat:Wait()
 		if not ok() then return end
 		percorrido += passo
-		if percorrido > C.DistanciaInvestida or workspace:Raycast(raiz.Position, dir * (passo + 2), filtro(char, alvo, workspace:FindFirstChild("VFX_Ender"))) then
+		if percorrido > C.DistanciaInvestida or workspace:Raycast(raiz.Position, dir * (passo + 2), filtro(char, alvo, workspace:FindFirstChild("VFX_Astral"))) then
 			alvo = nil
 			break
 		end
@@ -156,7 +156,7 @@ local function executar(plr, char, dir, rapido, lista)
 	local vplr = Players:GetPlayerFromCharacter(alvo)
 	if vplr and ativos[vplr] then return end
 	preparar(alvo, lista)
-	local params = filtro(char, alvo, workspace:FindFirstChild("VFX_Ender"))
+	local params = filtro(char, alvo, workspace:FindFirstChild("VFX_Astral"))
 	local posV = noChao(vh, vr, vr.Position, params)
 	local posA = noChao(hum, raiz, posV - dir * C.Distancia, params)
 	local function colocar()

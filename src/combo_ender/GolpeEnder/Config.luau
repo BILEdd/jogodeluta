@@ -20,7 +20,7 @@ return {
 	TempoLevantar = 0.5,
 	RecuperarErro = 0.8,
 
-	CameraCinematica = true,  -- só para quem ataca e quem apanha
+	CameraCinematica = false, -- câmera livre durante o golpe
 	TremorCamera = 1,
 	Flashes = true,
 

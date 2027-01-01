@@ -153,7 +153,7 @@ local function executar(plr, char, dir, combo, lista)
 		local passo = C.VelocidadeAvanco * RunService.Heartbeat:Wait()
 		if not ok() then return end
 		andou += passo
-		if workspace:Raycast(raiz.Position, dir * (passo + 1.5), filtro(char, alvo, workspace:FindFirstChild("VFX_Agarrao"))) then break end
+		if workspace:Raycast(raiz.Position, dir * (passo + 1.5), filtro(char, alvo, workspace:FindFirstChild("VFX_Astral"))) then break end
 		raiz.CFrame = CFrame.lookAt(raiz.Position + dir * passo, raiz.Position + dir * (passo + 1))
 	end
 	local vplr = alvo and Players:GetPlayerFromCharacter(alvo)
@@ -174,7 +174,7 @@ local function executar(plr, char, dir, combo, lista)
 	local vh, vr = vivo(alvo)
 	preparar(alvo, lista)
 	alvo:SetAttribute("AgarradoEm", agora())
-	local params = filtro(char, alvo, workspace:FindFirstChild("VFX_Agarrao"))
+	local params = filtro(char, alvo, workspace:FindFirstChild("VFX_Astral"))
 	local posV = noChao(vh, vr, vr.Position, params)
 	-- sem espaço atrás do atacante (parede): desloca o alvo, nunca sobrepõe os corpos
 	if workspace:Raycast(posV, -dir * (C.Distancia + 1), params) then posV += dir * C.Distancia end

@@ -24,7 +24,7 @@ return {
 	TempoSuspenso = 0.75,       -- o alvo flutua e pode ser atingido de novo
 	LivreApos = 0.18,           -- quando o atacante volta a agir
 
-	CameraCinematica = true,
+	CameraCinematica = false,
 	TremorCamera = 1,
 	Flashes = true,
 	Cor = Color3.fromRGB(255, 135, 30),

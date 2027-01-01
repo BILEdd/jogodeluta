@@ -1,6 +1,6 @@
 --!strict
--- Par com StyleController: VFX.pair deve ser "pulso-clash-5".
--- Gravado junto com StyleController.luau no par pulso-clash-5.
+-- Par com StyleController: VFX.pair deve ser "pulso-astral-punch".
+-- Gravado junto com StyleController.luau no par pulso-astral-punch.
 -- Efeitos visuais decorativos. Tudo temporário é destruído; nada tem colisão ou efeito físico.
 local Debris = game:GetService("Debris")
 local Lighting = game:GetService("Lighting")
@@ -15,10 +15,19 @@ local C = EffectsConfig.Colors
 
 local VFX = {}
 VFX.quality = "Alta"
-VFX.pair = "pulso-clash-5"
+VFX.pair = "pulso-astral-punch"
+
+local Kit = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Effects"):WaitForChild("AstralKit"))
 
 local function q()
-	return (EffectsConfig.Quality :: any)[VFX.quality]
+	local quality = (EffectsConfig.Quality :: any)[VFX.quality]
+	Kit.particles = quality.particles
+	Kit.allowHighlight = quality.highlight
+	return quality
+end
+
+function VFX.syncQuality()
+	q()
 end
 
 local function folder(): Instance
@@ -159,7 +168,15 @@ function VFX.scratch(position: Vector3, direction: Vector3?)
 	end
 end
 
+local function astral(character: Model): boolean
+	return character:GetAttribute("FightStyle") == "PulsoAstral"
+end
+
 function VFX.blockGuard(character: Model)
+	if astral(character) then
+		Kit.guard(character)
+		return
+	end
 	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not root then
 		return
@@ -169,6 +186,29 @@ function VFX.blockGuard(character: Model)
 	emitter(holder, C.Faisca, 0.16, 0.14, 8, EffectsConfig.texture("Spark")):Emit(math.ceil(4 * q().particles))
 	dustEmitter(holder, C.Poeira, 0.55):Emit(math.ceil(4 * q().particles))
 	Debris:AddItem(holder, 0.45)
+end
+
+function VFX.dash(character: Model)
+	if astral(character) then
+		Kit.dash(character)
+		return
+	end
+	VFX.trail(character, 0.3, "LeftHand")
+	VFX.trail(character, 0.3, "RightHand")
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		VFX.ring(CFrame.new(root.Position - Vector3.new(0, 2.6, 0)), 1, 5, 0.3, Color3.fromRGB(60, 230, 255), 0.25)
+		VFX.dashDust(root.Position - Vector3.new(0, 2.4, 0), -root.CFrame.LookVector)
+		VFX.scratch(root.Position, -root.CFrame.LookVector)
+	end
+end
+
+-- reação de quem foi atingido
+function VFX.react(victim: Model, heavy: boolean)
+	if not q().highlight then
+		return
+	end
+	Kit.highlight(victim, if heavy then Kit.Violeta else Kit.Ciano, if heavy then 0.35 else 0.18)
 end
 
 function VFX.landDust(position: Vector3)
@@ -278,25 +318,6 @@ local function slashEmitter(parent: Instance, color: Color3, size: number, life:
 	return e
 end
 
-local function moteEmitter(parent: Instance, color: Color3, size: number): ParticleEmitter
-	local e = Instance.new("ParticleEmitter")
-	e.Texture = EffectsConfig.texture("Flare")
-	e.Color = ColorSequence.new(color, C.Branco)
-	e.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, size),
-		NumberSequenceKeypoint.new(1, 0),
-	})
-	e.Transparency = NumberSequence.new(0.2, 1)
-	e.Lifetime = NumberRange.new(0.18, 0.32)
-	e.Speed = NumberRange.new(0.2, 0.8)
-	e.SpreadAngle = Vector2.new(180, 180)
-	e.LightEmission = 0.85
-	e.LightInfluence = 0
-	e.Rate = 0
-	e.Parent = parent
-	return e
-end
-
 local function followEmitter(parent: Instance, texture: string, color: Color3, size: number, life: number, speed: number, spread: number): ParticleEmitter
 	local e = Instance.new("ParticleEmitter")
 	e.Texture = texture
@@ -321,36 +342,40 @@ function VFX.gather(getPosition: () -> Vector3, duration: number, alive: () -> b
 	local start = os.clock()
 	local rng = Random.new()
 	task.spawn(function()
-		local core = solid(Vector3.one * 0.22, CFrame.new(getPosition()), C.Grafite, 0.35, Enum.PartType.Ball)
+		local core = solid(Vector3.one * 0.12, CFrame.new(getPosition()), C.Grafite, 1, Enum.PartType.Ball)
 		local light = Instance.new("PointLight")
 		light.Color = C.Violeta
 		light.Brightness = 0.4
 		light.Range = 4.5
 		light.Parent = core
 		local glow = followEmitter(core, EffectsConfig.texture("Flare"), C.Violeta, 0.22, 0.2, 0.3, 180)
-		glow.Rate = 10
-		local swirl = followEmitter(core, EffectsConfig.texture("Twirl"), C.Ciano, 0.34, 0.28, 0.15, 40)
-		swirl.Rate = 4
+		glow.Rate = 16
+		local swirl = followEmitter(core, EffectsConfig.texture("Twirl"), C.Ciano, 0.42, 0.28, 0.15, 40)
+		swirl.Rate = 7
+		local sparks = followEmitter(core, EffectsConfig.texture("Spark"), C.Branco, 0.16, 0.18, 1.4, 180)
+		sparks.Rate = 12
 		swirl.RotSpeed = NumberRange.new(-80, 80)
 		local lastStep = -1
 		while os.clock() - start < duration and alive() and core.Parent do
 			local alpha = math.clamp((os.clock() - start) / math.max(duration, 0.01), 0, 1)
 			local step = if alpha >= 0.82 then 3 elseif alpha >= 0.52 then 2 elseif alpha >= 0.24 then 1 else 0
 			local pos = getPosition()
-			core.Size = Vector3.one * (0.2 + step * 0.08)
+			core.Size = Vector3.one * (0.12 + step * 0.04)
 			core.CFrame = CFrame.new(pos)
 			core.Color = if step >= 3 then C.Branco elseif step >= 2 then C.Ciano elseif step >= 1 then C.Violeta else C.Grafite
-			core.Transparency = 0.28 - step * 0.05
+			core.Transparency = 1
 			light.Color = if step >= 2 then C.Ciano else C.Violeta
 			light.Brightness = 0.55 + step * 0.4
 			light.Range = 4 + step
-			glow.Rate = 8 + step * 5
+			glow.Rate = 12 + step * 6
 			glow.Color = ColorSequence.new(if step >= 2 then C.Ciano else C.Violeta, C.Branco)
-			swirl.Rate = 3 + step
+			swirl.Rate = 5 + step * 2
+			sparks.Rate = 10 + step * 4
 			if step > lastStep then
 				lastStep = step
-				glow:Emit(4 + step)
-				swirl:Emit(2)
+				glow:Emit(6 + step * 2)
+				swirl:Emit(3)
+				sparks:Emit(4 + step)
 			end
 			local pulls = math.max(1, math.floor((2 + step) * q().particles))
 			for _ = 1, pulls do
@@ -372,6 +397,7 @@ function VFX.gather(getPosition: () -> Vector3, duration: number, alive: () -> b
 		end
 		glow.Enabled = false
 		swirl.Enabled = false
+		sparks.Enabled = false
 		if core.Parent then
 			core:Destroy()
 		end
@@ -493,20 +519,7 @@ end
 
 -- impacto em camadas: flash curto, faisca, poeira e numero de dano
 local function pulseKind(kind: string): boolean
-	return kind == "Pulse1" or kind == "Pulse2" or kind == "Pulse3" or kind == "Pulse4" or kind == "Punch" or kind == "Echo" or kind == "Flash" or kind == "Extender" or kind == "ExtenderRepeat" or kind == "Counter"
-end
-
-local function pulseWeight(kind: string): number
-	if kind == "Flash" or kind == "Extender" or kind == "Counter" then
-		return 1.4
-	elseif kind == "Echo" or kind == "Pulse4" or kind == "ExtenderRepeat" then
-		return 1.2
-	elseif kind == "Punch" or kind == "Pulse3" then
-		return 1.05
-	elseif kind == "Pulse2" then
-		return 0.95
-	end
-	return 0.88
+	return kind == "Pulse1" or kind == "Pulse2" or kind == "Pulse3" or kind == "Pulse4" or kind == "Punch" or kind == "Echo" or kind == "Flash" or kind == "Extender" or kind == "ExtenderRepeat" or kind == "Counter" or kind == "Starter" or kind == "Ender"
 end
 
 local function contactFlash(holder: BasePart, tint: Color3, weight: number)
@@ -638,72 +651,22 @@ local function sparkBurst(at: CFrame, tint: Color3, weight: number, count: numbe
 	Debris:AddItem(holder, 0.28)
 end
 
-local function lowDust(position: Vector3)
-	local dustHolder = solid(Vector3.one * 0.08, CFrame.new(position.X, position.Y - 2.15, position.Z), C.Poeira, 1)
-	local dust = Instance.new("ParticleEmitter")
-	dust.Texture = EffectsConfig.texture("Dirt")
-	dust.Color = ColorSequence.new(C.Poeira, C.Concreto)
-	dust.Size = NumberSequence.new(0.28, 0.55)
-	dust.Transparency = NumberSequence.new(0.38, 1)
-	dust.Lifetime = NumberRange.new(0.18, 0.28)
-	dust.Speed = NumberRange.new(1.6, 3.6)
-	dust.SpreadAngle = Vector2.new(55, 10)
-	dust.EmissionDirection = Enum.NormalId.Top
-	dust.LightEmission = 0
-	dust.Rate = 0
-	dust.Parent = dustHolder
-	dust:Emit(math.ceil(5 * q().particles))
-	local smoke = Instance.new("ParticleEmitter")
-	smoke.Texture = EffectsConfig.texture("Smoke")
-	smoke.Color = ColorSequence.new(C.Concreto, C.Poeira)
-	smoke.Size = NumberSequence.new(0.35, 0.7)
-	smoke.Transparency = NumberSequence.new(0.55, 1)
-	smoke.Lifetime = NumberRange.new(0.2, 0.3)
-	smoke.Speed = NumberRange.new(0.6, 1.4)
-	smoke.SpreadAngle = Vector2.new(40, 8)
-	smoke.EmissionDirection = Enum.NormalId.Top
-	smoke.LightEmission = 0
-	smoke.Rate = 0
-	smoke.Parent = dustHolder
-	smoke:Emit(2)
-	Debris:AddItem(dustHolder, 0.4)
-end
-
 function VFX.pulseMark(position: Vector3, direction: Vector3?, kind: string, blocked: boolean)
-	local look = lookOf(direction)
-	local weight = pulseWeight(kind)
-	local heavy = kind == "Pulse4" or kind == "Echo" or kind == "Flash" or kind == "Extender" or kind == "Counter"
-	local tint = if kind == "Pulse2" or kind == "Echo" or kind == "Counter" then C.Violeta else C.Ciano
-	local at = CFrame.lookAt(position, position + look)
-	local flash = solid(Vector3.one * 0.16, at, C.Branco, 1)
-	contactFlash(flash, tint, if blocked then weight * 0.8 else math.min(weight, 1.15))
-	local light = Instance.new("PointLight")
-	light.Color = C.Branco
-	light.Brightness = 1.8 * weight
-	light.Range = 6
-	light.Parent = flash
-	TweenService:Create(light, TweenInfo.new(0.08), { Brightness = 0 }):Play()
-	Debris:AddItem(flash, 0.15)
-	if blocked then
-		slashMark(at * CFrame.Angles(0, math.rad(90), 0), C.Branco, 1.15 * weight, 0.12)
-		sparkBurst(at, C.Branco, weight * 0.75, math.ceil(4 * q().particles))
-		return
-	end
-	local reach = (if heavy then 2.15 else 1.55) * math.min(weight, 1.2)
-	slashMark(at, tint, (if heavy then 1.7 else 1.35) * math.min(weight, 1.15), 0.13)
-	directionalBeam(at, tint, reach, 0.42 * math.min(weight, 1.15), 0.11)
-	sparkBurst(at, tint, math.min(weight, 1.15), math.ceil((if heavy then 7 else 5) * q().particles))
-	if heavy then
-		lowDust(position)
-	end
+	Kit.comboHit(position, direction, kind, blocked)
 end
 
 function VFX.hit(position: Vector3, kind: string, damage: number, blocked: boolean, direction: Vector3?, astral: boolean?)
 	if astral and pulseKind(kind) then
-		VFX.pulseMark(position, direction, kind, blocked)
 		if blocked then
+			VFX.pulseMark(position, direction, kind, true)
 			dmgNumber(position, `DEFENDIDO {damage}`, C.Branco, 16)
-		elseif kind == "Flash" then
+			return
+		end
+		if damage <= 0 then
+			return
+		end
+		VFX.pulseMark(position, direction, kind, false)
+		if kind == "Flash" then
 			dmgNumber(position, `FENDA NEGRA! {damage}`, C.Ouro, 30)
 		else
 			dmgNumber(position, tostring(damage), if kind == "Pulse4" or kind == "Echo" or kind == "Extender" or kind == "Counter" then C.Ouro else C.Branco, if kind == "Pulse4" or kind == "Extender" or kind == "Counter" then 24 else 18)
@@ -718,6 +681,9 @@ function VFX.hit(position: Vector3, kind: string, damage: number, blocked: boole
 		VFX.scratch(position)
 		Debris:AddItem(holder, 0.5)
 		dmgNumber(position, `DEFENDIDO {damage}`, C.Branco, 16)
+		return
+	end
+	if damage <= 0 then
 		return
 	end
 	if kind == "Flash" then
@@ -953,78 +919,16 @@ function VFX.gravityOrb(character: Model)
 	Debris:AddItem(holder, 0.8)
 end
 
-local function limbOf(character: Model, combo: number): BasePart?
-	local name = if combo == 4 then "RightFoot" elseif combo == 2 then "RightHand" else "LeftHand"
-	local limb = character:FindFirstChild(name)
-	return if limb and limb:IsA("BasePart") then limb else nil
-end
-
-local function pulsePath(character: Model, combo: number): (Vector3, Vector3)
-	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	local look = if root then root.CFrame.LookVector else Vector3.new(0, 0, -1)
-	local right = if root then root.CFrame.RightVector else Vector3.new(1, 0, 0)
-	local up = Vector3.yAxis
-	if combo == 1 then
-		return look, look
-	elseif combo == 2 then
-		return (look + right * 0.28).Unit, look
-	elseif combo == 3 then
-		return (look - right * 0.55 + up * 0.12).Unit, (look - right * 0.2).Unit
-	end
-	return (look + right * 0.85).Unit, look
+function VFX.pulsePrep(character: Model, combo: number)
+	Kit.comboPrep(character, combo)
 end
 
 function VFX.pulseTrail(character: Model, combo: number, duration: number)
-	local limb = limbOf(character, combo)
-	if not limb then
-		return
-	end
-	local tint = if combo == 2 or combo == 4 then C.Violeta else C.Ciano
-	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
-	local span = if combo == 3 or combo == 4 then 0.72 else 0.48
-	a0.Position = Vector3.new(0, 0.12, -span)
-	a1.Position = Vector3.new(0, -0.08, span * 0.35)
-	local trail = Instance.new("Trail")
-	trail.Attachment0, trail.Attachment1 = a0, a1
-	trail.Texture = EffectsConfig.texture("Slash")
-	trail.TextureMode = Enum.TextureMode.Stretch
-	trail.Color = ColorSequence.new(C.Branco, tint)
-	trail.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.08),
-		NumberSequenceKeypoint.new(1, 1),
-	})
-	trail.WidthScale = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.85),
-		NumberSequenceKeypoint.new(1, 0.08),
-	})
-	trail.Lifetime = if combo >= 3 then 0.16 else 0.11
-	trail.LightEmission = 0.7
-	trail.FaceCamera = true
-	a0.Parent, a1.Parent, trail.Parent = limb, limb, limb
-	task.delay(duration, function()
-		trail.Enabled = false
-	end)
-	for _, inst in { a0, a1, trail } :: { Instance } do
-		Debris:AddItem(inst, duration + 0.28)
-	end
+	Kit.comboTrail(character, combo, duration)
 end
 
 function VFX.pulseSwing(character: Model, combo: number)
-	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if not root then
-		return
-	end
-	local path, hitDir = pulsePath(character, combo)
-	local limb = limbOf(character, combo)
-	local origin = if limb then limb.Position else root.Position + hitDir * 2
-	local at = CFrame.lookAt(origin + path * 1.05, origin + path * 2.2)
-	local tint = if combo == 2 or combo == 4 then C.Violeta else C.Ciano
-	local length = if combo == 1 then 1.45 elseif combo == 2 then 1.7 else 2.05
-	slashMark(at, tint, if combo >= 3 then 1.45 else 1.2, 0.12)
-	directionalBeam(at, tint, length, 0.28, 0.1)
-	local holder = solid(Vector3.one * 0.08, at, tint, 1)
-	slashEmitter(holder, tint, 0.26, 0.11, 11):Emit(math.ceil(3 * q().particles))
-	Debris:AddItem(holder, 0.28)
+	Kit.comboSwing(character, combo)
 end
 
 function VFX.releaseShot(character: Model, power: number, flight: number)
@@ -1041,27 +945,33 @@ function VFX.releaseShot(character: Model, power: number, flight: number)
 	contactFlash(burst, C.Ciano, math.min(1.05 * scale, 1.2))
 	slashMark(launch, C.Ciano, 1.25 * scale, 0.12)
 	directionalBeam(launch, C.Ciano, 1.7 * scale, 0.38, 0.1)
-	sparkBurst(launch, C.Ciano, math.min(scale, 1.1), math.ceil(6 * q().particles))
+	sparkBurst(launch, C.Ciano, math.min(scale, 1.1), math.ceil(10 * q().particles))
+	Kit.flash(origin, 2.2 * scale, Kit.Ciano, 0.1)
+	Kit.shards(origin, look, 0.25, 6, 1.8 * scale, Kit.Ciano, 0.14)
 	Debris:AddItem(burst, 0.16)
 
-	local shell = solid(Vector3.one * (0.82 * scale), CFrame.new(origin), C.Violeta, 0.48, Enum.PartType.Ball)
-	local core = solid(Vector3.one * (0.38 * scale), CFrame.new(origin), C.Branco, 0.08, Enum.PartType.Ball)
+	local shell = solid(Vector3.one * (0.82 * scale), CFrame.new(origin), C.Violeta, 1, Enum.PartType.Ball)
+	local core = solid(Vector3.one * (0.38 * scale), CFrame.new(origin), C.Branco, 1, Enum.PartType.Ball)
 	local light = Instance.new("PointLight")
 	light.Color = C.Ciano
 	light.Brightness = 1.3 + power
 	light.Range = 6.5
 	light.Parent = core
-	local glow = followEmitter(core, EffectsConfig.texture("Flare"), C.Ciano, 0.28 * scale, 0.16, 0.4, 180)
-	glow.Rate = 18
-	local skin = followEmitter(shell, EffectsConfig.texture("Twirl"), C.Violeta, 0.42 * scale, 0.2, 0.2, 30)
-	skin.Rate = 8
+	local glow = followEmitter(core, EffectsConfig.texture("Glow"), C.Ciano, 0.34 * scale, 0.16, 0.4, 180)
+	local star = followEmitter(core, EffectsConfig.texture("Star"), C.Branco, 0.22 * scale, 0.12, 0.2, 180)
+	star.Rate = 10
+	glow.Rate = 26
+	local skin = followEmitter(shell, EffectsConfig.texture("Twirl"), C.Violeta, 0.5 * scale, 0.2, 0.2, 30)
+	skin.Rate = 12
+	local shed = followEmitter(core, EffectsConfig.texture("Spark"), C.Branco, 0.18 * scale, 0.16, 6, 20)
+	shed.Rate = 22
 	skin.RotSpeed = NumberRange.new(-120, 120)
 	local back0, back1 = Instance.new("Attachment"), Instance.new("Attachment")
 	back0.Position = Vector3.new(0, 0.1, 0.16)
 	back1.Position = Vector3.new(0, -0.1, 0.16)
 	local trail = Instance.new("Trail")
 	trail.Attachment0, trail.Attachment1 = back0, back1
-	trail.Texture = EffectsConfig.texture("Flare")
+	trail.Texture = EffectsConfig.texture("Trail")
 	trail.TextureMode = Enum.TextureMode.Stretch
 	trail.Color = ColorSequence.new(C.Ciano, C.Violeta)
 	trail.Transparency = NumberSequence.new(0.18, 1)
@@ -1098,11 +1008,13 @@ function VFX.releaseShot(character: Model, power: number, flight: number)
 		local pos = origin + look * (distance * a)
 		shell.CFrame = CFrame.new(pos)
 		core.CFrame = CFrame.new(pos)
-		shell.Transparency = 0.5 + a * 0.4
-		core.Transparency = 0.1 + a * 0.7
+		shell.Transparency = 1
+		core.Transparency = 1
 	end, function()
 		glow.Enabled = false
 		skin.Enabled = false
+		shed.Enabled = false
+		star.Enabled = false
 		shell:Destroy()
 		core:Destroy()
 		anchor:Destroy()
