@@ -197,6 +197,50 @@ local Data: { [string]: Anim } = {
 			{ t = 0.6, ease = "inOut", pose = { RightShoulder = Vector3.new(0, 0, 8), LeftShoulder = Vector3.new(0, 0, -8) } },
 		},
 	},
+	Arrasto = {
+		length = 0.7,
+		loop = false,
+		markers = { impact = 0.28 },
+		keys = {
+			{ t = 0, ease = "inOut", pose = { RightShoulder = Vector3.new(32, 20, 8), LeftShoulder = Vector3.new(55, -16, -8), Waist = Vector3.new(-6, -18, 0) } },
+			{ t = 0.18, ease = "in", pose = { RightShoulder = Vector3.new(78, 8, 12), RightElbow = Vector3.new(18, 0, 0), LeftShoulder = Vector3.new(40, -10, -16), Waist = Vector3.new(-4, 8, 0), Neck = Vector3.new(-4, 10, 0) } },
+			{ t = 0.38, ease = "out", pose = { RightShoulder = Vector3.new(20, -28, 18), RightElbow = Vector3.new(70, 0, 0), LeftShoulder = Vector3.new(48, -8, -10), Waist = Vector3.new(-10, -22, 0), RootY = Vector3.new(-0.18, 0, 0) } },
+			{ t = 0.7, ease = "inOut", pose = { RightShoulder = Vector3.new(32, 20, 8), LeftShoulder = Vector3.new(55, -16, -8), Waist = Vector3.new(-6, -18, 0) } },
+		},
+	},
+	Cratera = {
+		length = 0.85,
+		loop = false,
+		markers = { impact = 0.36 },
+		keys = {
+			{ t = 0, ease = "inOut", pose = { RightShoulder = Vector3.new(32, 20, 8), LeftShoulder = Vector3.new(55, -16, -8) } },
+			{ t = 0.2, ease = "in", pose = { RightShoulder = Vector3.new(-20, 0, 40), LeftShoulder = Vector3.new(-20, 0, -40), Waist = Vector3.new(-18, 0, 0), RootY = Vector3.new(0.2, 0, 0) } },
+			{ t = 0.36, ease = "out", pose = { RightShoulder = Vector3.new(70, 0, 20), LeftShoulder = Vector3.new(70, 0, -20), Waist = Vector3.new(22, 0, 0), RootY = Vector3.new(-0.45, 0, 0), LeftKnee = Vector3.new(-40, 0, 0), RightKnee = Vector3.new(-40, 0, 0) } },
+			{ t = 0.85, ease = "inOut", pose = { RightShoulder = Vector3.new(32, 20, 8), LeftShoulder = Vector3.new(55, -16, -8) } },
+		},
+	},
+	Orbe = {
+		length = 0.62,
+		loop = false,
+		markers = { impact = 0.22 },
+		keys = {
+			{ t = 0, ease = "inOut", pose = { RightShoulder = Vector3.new(32, 20, 8), LeftShoulder = Vector3.new(55, -16, -8) } },
+			{ t = 0.14, ease = "in", pose = { RightShoulder = Vector3.new(50, 30, 8), RightElbow = Vector3.new(80, 0, 0), LeftShoulder = Vector3.new(62, -20, -8), Waist = Vector3.new(-8, -12, 0) } },
+			{ t = 0.28, ease = "out", pose = { RightShoulder = Vector3.new(92, -6, 4), RightElbow = Vector3.new(8, 0, 0), LeftShoulder = Vector3.new(36, -8, -12), Waist = Vector3.new(-6, -28, 0) } },
+			{ t = 0.62, ease = "inOut", pose = { RightShoulder = Vector3.new(32, 20, 8), LeftShoulder = Vector3.new(55, -16, -8) } },
+		},
+	},
+	Colapso = {
+		length = 1.4,
+		loop = false,
+		markers = { impact = 0.4 },
+		keys = {
+			{ t = 0, ease = "inOut", pose = { RightShoulder = Vector3.new(32, 20, 8), LeftShoulder = Vector3.new(55, -16, -8) } },
+			{ t = 0.28, ease = "in", pose = { RightShoulder = Vector3.new(-30, 0, 50), LeftShoulder = Vector3.new(-30, 0, -50), Waist = Vector3.new(-12, 0, 0), Neck = Vector3.new(-16, 0, 0), RootY = Vector3.new(0.1, 0, 0) } },
+			{ t = 0.7, ease = "inOut", pose = { RightShoulder = Vector3.new(-10, 10, 36), LeftShoulder = Vector3.new(-10, -10, -36), Waist = Vector3.new(-8, 0, 0), Neck = Vector3.new(-10, 0, 0) } },
+			{ t = 1.4, ease = "inOut", pose = { RightShoulder = Vector3.new(32, 20, 8), LeftShoulder = Vector3.new(55, -16, -8) } },
+		},
+	},
 }
 
 return Data

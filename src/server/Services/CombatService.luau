@@ -2,12 +2,11 @@
 -- Autoridade do combate: entrada, combo, bloqueio, dash, recargas e hitboxes.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local CollectionService = game:GetService("CollectionService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CombatConfig = require(Shared.Config.CombatConfig)
 local StyleService = require(script.Parent.StyleService)
-local DummyService = require(script.Parent.DummyService)
+local CombatResolver = require(script.Parent.CombatResolver)
 local Remotes = require(Shared.Remotes.PulsoRemotes)
 
 type State = {
@@ -74,84 +73,34 @@ local function stopBlock(_player: Player, character: Model, state: State)
 	broadcast("BlockEnd", character)
 end
 
-local stunSerial: { [Model]: number } = {}
-
-local function applyHitstun(target: Model, humanoid: Humanoid, duration: number)
-	local targetPlayer = Players:GetPlayerFromCharacter(target)
-	local targetState = targetPlayer and stateFor(targetPlayer) or nil
-	if targetState then
-		if targetState.blocking then stopBlock(targetPlayer :: Player, target, targetState) end
-		targetState.busyUntil = math.max(targetState.busyUntil, now() + duration)
-	end
-
-	local savedSpeed = target:GetAttribute("CombatStunSavedWalkSpeed")
-	if type(savedSpeed) ~= "number" then
-		savedSpeed = humanoid.WalkSpeed
-		target:SetAttribute("CombatStunSavedWalkSpeed", savedSpeed)
-		target:SetAttribute("CombatStunSavedJumpPower", humanoid.JumpPower)
-	end
-	local serial = (stunSerial[target] or 0) + 1
-	stunSerial[target] = serial
-	humanoid.WalkSpeed = 0
-	humanoid.JumpPower = 0
-	task.delay(duration, function()
-		if stunSerial[target] ~= serial or not target.Parent or not humanoid.Parent then return end
-		local restore = target:GetAttribute("CombatStunSavedWalkSpeed")
-		local restoreJump = target:GetAttribute("CombatStunSavedJumpPower")
-		if type(restore) == "number" then humanoid.WalkSpeed = restore end
-		if type(restoreJump) == "number" then humanoid.JumpPower = restoreJump end
-		target:SetAttribute("CombatStunSavedWalkSpeed", nil)
-		target:SetAttribute("CombatStunSavedJumpPower", nil)
-		if targetPlayer then sync(targetPlayer) end
-	end)
-end
-
-local function isBlockingFacing(targetRoot: BasePart, attackerPosition: Vector3): boolean
-	local towardAttacker = attackerPosition - targetRoot.Position
-	if towardAttacker.Magnitude < 0.01 then return true end
-	return targetRoot.CFrame.LookVector:Dot(towardAttacker.Unit) >= CombatConfig.Block.FrontDot
-end
-
 local function applyHit(player: Player, spec: { [string]: any }, actionName: string)
 	local character, _, root = alive(player)
 	if not (character and root) then return end
 
-	local params = OverlapParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { character }
-
-	local parts: { BasePart }
+	local hitSpec = {
+		damage = spec.damage or 4,
+		stun = spec.stun or 0.22,
+		knockback = spec.launch or 0,
+		lift = spec.lift or 0,
+		kind = actionName,
+		blockFactor = 0.2,
+		breakBlock = spec.breaksBlock == true,
+	}
+	local queryOptions = {
+		maxVertical = 6,
+		lineOfSight = true,
+	}
+	if not spec.radius then
+		queryOptions.direction = root.CFrame.LookVector
+		queryOptions.minDot = spec.cone or 0.0
+	end
 	if spec.radius then
-		parts = workspace:GetPartBoundsInRadius(root.Position, spec.radius, params)
+		CombatResolver.resolveRadius(character, root.Position, spec.radius, hitSpec, queryOptions)
 	else
 		local range = spec.range or 5
 		local box = root.CFrame * CFrame.new(0, spec.y or 0, -(range * 0.5 + 1.1))
-		parts = workspace:GetPartBoundsInBox(box, Vector3.new(spec.width or 4.5, spec.height or 4.5, range), params)
-	end
-
-	local seen: { [Model]: boolean } = {}
-	for _, part in parts do
-		local target = part:FindFirstAncestorOfClass("Model")
-		if target and target ~= character and not seen[target] then
-			local humanoid = target:FindFirstChildOfClass("Humanoid")
-			local targetRoot = target:FindFirstChild("HumanoidRootPart")
-			if humanoid and humanoid.Health > 0 and targetRoot and targetRoot:IsA("BasePart") then
-				seen[target] = true
-				if CollectionService:HasTag(target, "PulsoDummy") then
-					DummyService.register(player, root, actionName, spec.radius or spec.range or 14)
-				elseif target:GetAttribute("CombatBlocking") == true and isBlockingFacing(targetRoot, root.Position) then
-					broadcast("Blocked", target, { source = character, action = actionName })
-				else
-					humanoid:TakeDamage(spec.damage or 4)
-					target:SetAttribute("CombatLastHitAt", now())
-					applyHitstun(target, humanoid, spec.stun or 0.22)
-					broadcast("Hit", target, { source = character, action = actionName })
-					if spec.launch and spec.launch > 0 then
-						targetRoot.AssemblyLinearVelocity += root.CFrame.LookVector * spec.launch + Vector3.new(0, spec.lift or 0, 0)
-					end
-				end
-			end
-		end
+		local size = Vector3.new(spec.width or 4.5, spec.height or 4.5, range)
+		CombatResolver.resolveArea(character, box, size, hitSpec, queryOptions)
 	end
 end
 
@@ -326,6 +275,13 @@ function CombatService.start()
 		end
 		if os.clock() - state.lastRequest < 0.035 then return end
 		state.lastRequest = os.clock()
+
+		local currentCharacter = alive(player)
+		local stunUntil = currentCharacter and currentCharacter:GetAttribute("StunUntil")
+		if type(stunUntil) == "number" and now() < stunUntil then
+			sync(player, "Atordoado")
+			return
+		end
 
 		if action == "Equip" then
 			local character = alive(player)

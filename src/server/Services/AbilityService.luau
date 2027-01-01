@@ -6,10 +6,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local StyleConfig = require(Shared.Config.StyleConfig)
+local StyleCatalog = require(Shared.Config.StyleCatalog)
 local AnimationData = require(Shared.Config.AnimationData)
 local Remotes = require(Shared.Remotes.PulsoRemotes)
 local StyleService = require(script.Parent.StyleService)
 local CombatService = require(script.Parent.Parent.Combat.CombatService)
+local CombatFighter = require(Shared.Combat.CombatFighter)
+local GravityCombat = require(script.Parent.GravityCombat)
 
 type State = {
 	energy: number,
@@ -55,6 +58,7 @@ local function sync(player: Player, reason: string?)
 	regen(s)
 	stateRemote:FireClient(player, {
 		equipped = StyleService.isEquipped(player),
+		style = StyleService.styleId(player),
 		energy = s.energy,
 		cooldowns = table.clone(s.cooldowns),
 		reason = reason,
@@ -81,8 +85,15 @@ local function strikeLater(player: Player, kind: string, delayTime: number, scal
 	end)
 end
 
-local function spend(s: State, ability: string): string?
-	local info = (StyleConfig.Abilities :: any)[ability]
+local function styleOf(player: Player): any
+	return StyleService.config(player)
+end
+
+local function spend(player: Player, s: State, ability: string): string?
+	local info = (styleOf(player).Abilities :: any)[ability]
+	if not info then
+		return "Esta habilidade não pertence a este estilo"
+	end
 	regen(s)
 	if now() < s.busyUntil then
 		return "Aguarde o movimento terminar"
@@ -125,9 +136,45 @@ function handlers.Equip(player: Player, s: State, character: Model): string?
 	if not StyleService.equip(player) then
 		return "Este estilo precisa de um personagem R15"
 	end
-	s.busyUntil = now() + StyleConfig.EquipLock
-	broadcast("Equip", character)
+	s.busyUntil = now() + (styleOf(player).EquipLock or StyleConfig.EquipLock)
+	broadcast("Equip", character, { style = StyleService.styleId(player) })
 	return nil
+end
+
+local function gravityMove(player: Player, s: State, character: Model, ability: string, runner: (Player, Model) -> boolean): string?
+	if StyleService.styleId(player) ~= "MantoNulo" then
+		return "Esta habilidade não pertence a este estilo"
+	end
+	local err = spend(player, s, ability)
+	if err then
+		return err
+	end
+	s.busyUntil = now() + 0.55
+	broadcast(ability, character)
+	task.spawn(function()
+		runner(player, character)
+	end)
+	return nil
+end
+
+function handlers.Arrasto(player: Player, s: State, character: Model): string?
+	return gravityMove(player, s, character, "Arrasto", GravityCombat.arrasto)
+end
+
+function handlers.Cratera(player: Player, s: State, character: Model): string?
+	return gravityMove(player, s, character, "Cratera", GravityCombat.cratera)
+end
+
+function handlers.Orbe(player: Player, s: State, character: Model): string?
+	return gravityMove(player, s, character, "Orbe", GravityCombat.orbe)
+end
+
+function handlers.Colapso(player: Player, s: State, character: Model): string?
+	local err = gravityMove(player, s, character, "Colapso", GravityCombat.colapso)
+	if not err then
+		s.busyUntil = now() + 3.6
+	end
+	return err
 end
 
 function handlers.Unequip(player: Player, s: State, character: Model): string?
@@ -138,13 +185,13 @@ function handlers.Unequip(player: Player, s: State, character: Model): string?
 end
 
 function handlers.Pulse(player: Player, s: State, character: Model): string?
-	if now() < s.busyUntil or spend(s, "Pulse") then
+	if now() < s.busyUntil or spend(player, s, "Pulse") then
 		return nil -- o cliente repete enquanto o botão estiver pressionado
 	end
 	s.combo = if now() < s.comboUntil then (s.combo % 4) + 1 else 1
 	local anim = AnimationData["Pulse" .. s.combo]
 	local impact = anim.markers.impact
-	local recovery = if s.combo == 4 then StyleConfig.ComboRecovery else 0.13
+	local recovery = if s.combo == 4 then (styleOf(player).ComboRecovery or StyleConfig.ComboRecovery) else 0.13
 	s.busyUntil = now() + impact + recovery
 	s.comboUntil = s.busyUntil + StyleConfig.ComboWindow
 	broadcast("Pulse", character, { combo = s.combo })
@@ -153,7 +200,7 @@ function handlers.Pulse(player: Player, s: State, character: Model): string?
 end
 
 function handlers.ChargeStart(player: Player, s: State, character: Model): string?
-	local err = spend(s, "Charge")
+	local err = spend(player, s, "Charge")
 	if err then
 		return err
 	end
@@ -204,7 +251,7 @@ function handlers.ChargeRelease(player: Player, s: State, character: Model): str
 end
 
 function handlers.Special(player: Player, s: State, character: Model): string?
-	local err = spend(s, "Special")
+	local err = spend(player, s, "Special")
 	if err then
 		return err
 	end
@@ -218,7 +265,7 @@ function handlers.Special(player: Player, s: State, character: Model): string?
 end
 
 function handlers.Dash(player: Player, s: State, character: Model): string?
-	local err = spend(s, "Dash")
+	local err = spend(player, s, "Dash")
 	if err then
 		return err
 	end
@@ -228,11 +275,12 @@ function handlers.Dash(player: Player, s: State, character: Model): string?
 end
 
 function handlers.BlockStart(player: Player, s: State, character: Model): string?
-	if spend(s, "Block") then
+	if spend(player, s, "Block") then
 		return nil
 	end
 	s.busyUntil = math.huge
 	character:SetAttribute("Blocking", true)
+	broadcast("BlockStart", character)
 	return nil
 end
 
@@ -240,6 +288,7 @@ function handlers.BlockEnd(player: Player, s: State, character: Model): string?
 	if character:GetAttribute("Blocking") then
 		character:SetAttribute("Blocking", false)
 		s.busyUntil = now()
+		broadcast("BlockEnd", character)
 	end
 	return nil
 end
@@ -257,9 +306,12 @@ local function updateSpeeds()
 		end
 		local humanoid = character:FindFirstChildOfClass("Humanoid") :: Humanoid
 		local saved = character:GetAttribute("BaseSpeed")
-		local base: number = if type(saved) == "number" then saved else humanoid.WalkSpeed
+		-- atordoado, o WalkSpeed está em 0: a velocidade real é a que o CombatCore guardou
+		local original = character:GetAttribute("CombatSavedWalkSpeed")
+		local base: number = if type(saved) == "number" then saved
+			elseif type(original) == "number" then original else humanoid.WalkSpeed
 		character:SetAttribute("BaseSpeed", base)
-		local factor = if isStunned then 0.15
+		local factor = if isStunned then 0
 			elseif character:GetAttribute("Blocking") or s.chargeStart then 0.35
 			elseif now() < s.busyUntil then 0.55
 			else 1
@@ -278,8 +330,10 @@ local function watch(player: Player)
 		character:GetAttributeChangedSignal("StunUntil"):Connect(function()
 			interrupt(player, character)
 		end)
+		CombatFighter.applyPlayer(character)
 		local humanoid = character:WaitForChild("Humanoid", 10)
 		if humanoid and humanoid:IsA("Humanoid") then
+			CombatFighter.applyPlayer(character)
 			humanoid.Died:Connect(function()
 				cancel(s)
 				StyleService.unequip(player)
@@ -299,9 +353,12 @@ function AbilityService.start()
 	eventRemote = Remotes.get("Event")
 	stateRemote = Remotes.get("State")
 
-	Remotes.get("Request").OnServerEvent:Connect(function(player: Player, action: unknown)
+	Remotes.get("Request").OnServerEvent:Connect(function(player: Player, action: unknown, extra: unknown)
 		if type(action) ~= "string" then
 			return
+		end
+		if action == "Equip" then
+			StyleService.setPendingStyle(player, if type(extra) == "string" then extra else StyleCatalog.Default)
 		end
 		local s = get(player)
 		if action == "Sync" then

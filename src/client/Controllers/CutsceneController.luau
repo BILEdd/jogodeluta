@@ -29,13 +29,6 @@ local SCENES: { [string]: { Shot } } = {
 		shot(2.0, V(0, 9, -8), V(0, 3, -12), "body", 65, 55, "energia expressiva", true),
 		shot(1.8, V(-6, -1.6, -6), V(-3, -1.6, -7), "head", 60, 48, nil, true),
 	},
-	Especial = {
-		shot(0.65, V(-4, -1.4, -7), V(-3, -1.6, -6), "body", 58, 46, "RAJADA ASTRAL"),
-		shot(0.65, V(9, 1.5, -2), V(8, 1, -4), "body", 55, 50, nil, true),
-		shot(0.6, V(-7, 2.5, -7), V(-6, 1.5, -5), "body", 52, 46, nil, true),
-		shot(0.45, V(3, -1.8, -6), V(2.4, -2, -5), "head", 46, 38, nil, true),
-		shot(1.0, V(7, -1, -8), V(9, 2, -11), "body", 58, 68, nil, true),
-	},
 }
 
 local CutsceneController = {}

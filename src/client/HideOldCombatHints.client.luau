@@ -1,0 +1,3 @@
+--!strict
+-- Intencionalmente vazio: Soco, Defesa e Esquiva são botões do HUD novo.
+-- Este arquivo fica como compatibilidade com instalações que já o tinham.

@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "animate-roblox-characters": {
+      "commit": "9f73625a84abdf40144bf769d5c72f6d9a93318e",
+      "computedHash": "5b374ab4cff4c86dc3405af8dc269b1babf03536236bbafdcec9db832d4bff6f",
+      "skillPath": "animate-roblox-characters/SKILL.md",
+      "source": "dillydog580/animate-roblox-characters",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

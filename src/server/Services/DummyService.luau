@@ -1,12 +1,12 @@
 --!strict
--- Dummy R15 de treino: recebe os golpes. Leva dano e empurrão, nunca morre.
-local CollectionService = game:GetService("CollectionService")
+-- Dummy R15 de treino: recebe os golpes pelo mesmo CombatCore do Player.
+-- A vida e a reacao vem do Humanoid; este servico so mostra o placar.
 local Players = game:GetService("Players")
-local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local StyleConfig = require(Shared.Config.StyleConfig)
+local CombatFighter = require(Shared.Combat.CombatFighter)
 
 local DummyService = {}
 
@@ -18,9 +18,6 @@ local fill: Frame? = nil
 local highlight: Highlight? = nil
 local hitStamp = 0
 local total = 0
-local MAX_HEALTH = 200
-local health = MAX_HEALTH
-local home: CFrame? = nil
 
 local function label(parent: Instance, y: number, h: number, size: number, color: Color3): TextLabel
 	local t = Instance.new("TextLabel")
@@ -43,31 +40,39 @@ local function buildBillboard(head: BasePart)
 	gui.MaxDistance = 120
 	gui.Adornee = head
 
-	local name = label(gui, 0, 0.3, 16, Color3.fromRGB(222, 184, 105))
-	name.Text = "PulsoAstralDummy"
-	statusLabel = label(gui, 0.3, 0.3, 14, Color3.fromRGB(245, 250, 255))
-	countLabel = label(gui, 0.76, 0.24, 12, Color3.fromRGB(60, 230, 255))
+	local name = label(gui, 0, 0.3, 16, Color3.fromRGB(214, 196, 154))
+	name.Text = "Dummy de treino"
+	statusLabel = label(gui, 0.3, 0.3, 14, Color3.fromRGB(236, 232, 224))
+	countLabel = label(gui, 0.76, 0.24, 12, Color3.fromRGB(196, 168, 112))
 
 	local bar = Instance.new("Frame")
 	bar.Position = UDim2.fromScale(0.1, 0.64)
 	bar.Size = UDim2.fromScale(0.8, 0.09)
-	bar.BackgroundColor3 = Color3.fromRGB(20, 22, 30)
+	bar.BackgroundColor3 = Color3.fromRGB(28, 26, 24)
 	bar.BorderSizePixel = 0
 	bar.Parent = gui
 	local f = Instance.new("Frame")
-	f.Size = UDim2.fromScale(0, 1)
-	f.BackgroundColor3 = Color3.fromRGB(150, 90, 255)
+	f.Size = UDim2.fromScale(1, 1)
+	f.BackgroundColor3 = Color3.fromRGB(168, 92, 72)
 	f.BorderSizePixel = 0
 	f.Parent = bar
 	fill = f
 	gui.Parent = head
 end
 
+local function refreshBar(humanoid: Humanoid)
+	if fill then
+		fill.Size = UDim2.fromScale(math.clamp(humanoid.Health / math.max(humanoid.MaxHealth, 1), 0, 1), 1)
+	end
+end
+
 function DummyService.reset()
 	hits = 0
 	hitStamp += 1
 	total = 0
-	health = MAX_HEALTH
+	if dummy then
+		CombatFighter.restoreDummy(dummy)
+	end
 	if statusLabel then
 		statusLabel.Text = "Pronto para treino"
 	end
@@ -85,13 +90,13 @@ end
 local function buildModel(): Model
 	local ok, result = pcall(function()
 		local desc = Instance.new("HumanoidDescription")
-		local skin = Color3.fromRGB(150, 156, 172)
+		local skin = Color3.fromRGB(150, 142, 132)
 		desc.HeadColor = skin
 		desc.LeftArmColor = skin
 		desc.RightArmColor = skin
-		desc.TorsoColor = Color3.fromRGB(70, 74, 92)
-		desc.LeftLegColor = Color3.fromRGB(45, 48, 62)
-		desc.RightLegColor = Color3.fromRGB(45, 48, 62)
+		desc.TorsoColor = Color3.fromRGB(72, 68, 64)
+		desc.LeftLegColor = Color3.fromRGB(48, 46, 44)
+		desc.RightLegColor = Color3.fromRGB(48, 46, 44)
 		return Players:CreateHumanoidModelFromDescriptionAsync(desc, Enum.HumanoidRigType.R15)
 	end)
 	if not ok then
@@ -104,18 +109,17 @@ function DummyService.spawn(at: CFrame)
 	local model = buildModel()
 	model.Name = "PulsoAstralDummy"
 	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
-	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
-	humanoid.RequiresNeck = true
+	CombatFighter.applyDummy(model)
 	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
-	root.Anchored = true
 	model:PivotTo(at + Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 0))
 	model.Parent = workspace
+	CombatFighter.rememberHome(model)
 
 	buildBillboard(model:FindFirstChild("Head") :: BasePart)
 	local h = Instance.new("Highlight")
-	h.FillColor = Color3.fromRGB(60, 230, 255)
-	h.OutlineColor = Color3.fromRGB(150, 90, 255)
-	h.FillTransparency = 0.45
+	h.FillColor = Color3.fromRGB(168, 92, 72)
+	h.OutlineColor = Color3.fromRGB(214, 196, 154)
+	h.FillTransparency = 0.55
 	h.DepthMode = Enum.HighlightDepthMode.Occluded
 	h.Enabled = false
 	h.Parent = model
@@ -123,63 +127,43 @@ function DummyService.spawn(at: CFrame)
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Reiniciar treino"
-	prompt.ObjectText = "PulsoAstralDummy"
-	prompt.KeyboardKeyCode = Enum.KeyCode.T
+	prompt.ObjectText = "Dummy de treino"
+	prompt.KeyboardKeyCode = Enum.KeyCode.Y
 	prompt.MaxActivationDistance = 10
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = root
 	prompt.Triggered:Connect(DummyService.reset)
 
-	CollectionService:AddTag(model, "PulsoDummy")
 	dummy = model
-	home = root.CFrame
+	local lastHealth = humanoid.Health
+	humanoid.HealthChanged:Connect(function(health)
+		if health < lastHealth then
+			local damage = lastHealth - health
+			hits += 1
+			hitStamp += 1
+			total += damage
+			local stamp = hitStamp
+			if statusLabel then
+				statusLabel.Text = `{hits} acertos  •  {math.floor(total)} de dano`
+			end
+			if highlight then
+				highlight.Enabled = true
+			end
+			task.delay(0.45, function()
+				if hitStamp == stamp and highlight then
+					highlight.Enabled = false
+				end
+			end)
+			task.delay(3, function()
+				if hitStamp == stamp then
+					DummyService.reset()
+				end
+			end)
+		end
+		lastHealth = humanoid.Health
+		refreshBar(humanoid)
+	end)
 	DummyService.reset()
-end
-
-function DummyService.hit(player: Player, damage: number, knock: Vector3)
-	local model = dummy
-	local root = model and model:FindFirstChild("HumanoidRootPart")
-	local start = home
-	if not (model and root and root:IsA("BasePart") and start) then
-		return
-	end
-	hits += 1
-	hitStamp += 1
-	total += damage
-	health = math.max(0, health - damage)
-	local stamp = hitStamp
-	if statusLabel then
-		statusLabel.Text = `{hits} acertos  •  {math.floor(total)} de dano`
-	end
-	if countLabel then
-		countLabel.Text = `último: {player.DisplayName}`
-	end
-	if fill then
-		fill.Size = UDim2.fromScale(health / MAX_HEALTH, 1)
-	end
-	if highlight then
-		highlight.Enabled = true
-	end
-
-	-- empurrão limitado; o dummy volta ao lugar depois
-	local push = knock * Vector3.new(1, 0, 1) * 0.08
-	local lift = math.min(knock.Y * 0.06, 3)
-	TweenService:Create(root, TweenInfo.new(0.12, Enum.EasingStyle.Quad), { CFrame = start + push + Vector3.new(0, lift, 0) }):Play()
-	task.delay(0.45, function()
-		if hitStamp == stamp and highlight then
-			highlight.Enabled = false
-		end
-	end)
-	task.delay(0.9, function()
-		if hitStamp == stamp then
-			TweenService:Create(root, TweenInfo.new(0.35), { CFrame = start }):Play()
-		end
-	end)
-	task.delay(3, function()
-		if hitStamp == stamp then
-			DummyService.reset()
-		end
-	end)
 end
 
 function DummyService.defaultSpot(): CFrame
