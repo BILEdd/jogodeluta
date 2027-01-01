@@ -44,18 +44,10 @@ local StyleConfig = {
 	FlashWindow = { 0.85, 1.1 },
 	EquipLock = 1.7,
 
+	-- Regras gerais do estilo. Dano, hitbox, stun e knockback ficam em CombatDamage.Kinds.
 	Combat = {
 		PvP = true,
 		BlockFactor = 0.2,
-		Pulse1 = { damage = 4, range = 7, cone = 0.4, stun = 0.35, knock = 6 },
-		Pulse2 = { damage = 4, range = 7, cone = 0.4, stun = 0.35, knock = 6 },
-		Pulse3 = { damage = 5, range = 7, cone = 0.3, stun = 0.45, knock = 6 },
-		Pulse4 = { damage = 9, range = 9, cone = 0.1, stun = 0.6, knock = 48 },
-		Punch = { damage = 10, range = 11, cone = 0.5, stun = 0.5, knock = 14 },
-		Echo = { damage = 9, range = 14, cone = 0.4, stun = 0.6, knock = 40 },
-		Flash = { damage = 32, range = 12, cone = 0.4, stun = 1.0, knock = 65, breaksBlock = true },
-		Rush = { damage = 3, range = 9, cone = 0.3, stun = 0.35, knock = 3 },
-		Upper = { damage = 16, range = 10, cone = 0.2, stun = 0.9, knock = 30, lift = 55 },
 	},
 
 	Keys = {
