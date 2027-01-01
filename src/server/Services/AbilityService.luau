@@ -330,7 +330,6 @@ local function watch(player: Player)
 		character:GetAttributeChangedSignal("StunUntil"):Connect(function()
 			interrupt(player, character)
 		end)
-		CombatFighter.applyPlayer(character)
 		local humanoid = character:WaitForChild("Humanoid", 10)
 		if humanoid and humanoid:IsA("Humanoid") then
 			CombatFighter.applyPlayer(character)
