@@ -111,7 +111,7 @@ local function contraAtacar(plr, def, atk, especial, lista)
 
 	if not esperar(T.impacto) or not vivo(atk) then return end
 	local dano = (CombatDamage.get("Counter").damage or C.Dano) * (especial and C.BonusGolpeEspecial or 1)
-	local _, nocaute = CombatResolver.applyHit(def, atk, {
+	CombatResolver.applyHit(def, atk, {
 		damage = dano, kind = "Counter", nonlethal = true, ignoreForceField = true,
 		ignoreBlock = true, checkCounter = false, applyKnockback = false,
 	})
