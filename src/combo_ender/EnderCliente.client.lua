@@ -15,16 +15,8 @@ local recarga, tremor, fov = 0, 0, 0
 local fovBase = nil
 local cine = nil      -- estado da câmera
 local travado = nil
-local cont = 0
 
 -- ===== Contador de golpes =====
-local gui = Instance.new("ScreenGui")
-gui.Name, gui.ResetOnSpawn, gui.Parent = "EnderUI", false, eu:WaitForChild("PlayerGui")
-local texto = Instance.new("TextLabel")
-texto.BackgroundTransparency, texto.AnchorPoint, texto.Position = 1, Vector2.new(0.5, 0), UDim2.fromScale(0.5, 0.2)
-texto.Size, texto.Font, texto.TextSize = UDim2.fromOffset(360, 60), Enum.Font.GothamBlack, 34
-texto.TextColor3, texto.TextStrokeColor3, texto.TextStrokeTransparency = C.CorNucleo, C.Cor, 0
-texto.Text, texto.Parent = "", gui
 
 local function travar(sim)
 	local hum = eu.Character and eu.Character:FindFirstChildOfClass("Humanoid")
@@ -162,8 +154,6 @@ local function vitima(a, char, dt)
 					if mine then
 						tremor = math.max(tremor, g.forca * 0.28)
 						fov = -g.forca * 1.6
-						cont = i
-						texto.Text, texto.TextSize = i .. (i == 1 and " GOLPE" or " GOLPES"), 26 + i * 2
 					end
 				end
 			end
@@ -296,8 +286,6 @@ evento.OnClientEvent:Connect(function(acao, x, y, z)
 		end
 		if participa(x, y) then
 			tremor, fov = 2.2, -18
-			texto.Text, texto.TextSize = "FINALIZAÇÃO!  " .. (cont + 1) .. " GOLPES", 34
-			task.delay(1.4, function() texto.Text = "" end)
 			plano("final", x, y)
 			local atual = cine
 			task.delay(1.15, function() if cine == atual then fimCamera() end end)
@@ -309,7 +297,7 @@ evento.OnClientEvent:Connect(function(acao, x, y, z)
 		if x == eu.Character then fimCamera() end
 	elseif acao == "Cancelar" and x then
 		limpar(x)
-		if x == eu.Character then fimCamera(); texto.Text = "" end
+		if x == eu.Character then fimCamera() end
 	elseif acao == "Recusado" then
 		recarga = os.clock() + 0.3
 	end
@@ -350,6 +338,6 @@ RunService:BindToRenderStep("EnderCamera", Enum.RenderPriority.Camera.Value + 2,
 end)
 
 eu.CharacterAdded:Connect(function()
-	travado, texto.Text = nil, ""
+	travado = nil
 	fimCamera()
 end)
