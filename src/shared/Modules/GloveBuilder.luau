@@ -46,18 +46,19 @@ local function useMeshes(): boolean
 	return false
 end
 
-local function style(part: BasePart, name: string, mat: string, preserveAppearance: boolean)
+local function style(part: BasePart, name: string, mat: string)
 	part.Name = name
-	-- MeshParts importadas do FBX mantêm a aparência/material do modelo-fonte.
-	-- O fallback procedural continua recebendo o estilo definido em EffectsConfig.
-	if not preserveAppearance then
-		local glow = mat == "Ciano" or mat == "Violeta"
-		part.Color = (EffectsConfig.Colors :: any)[mat]
-		part.Material = if glow then Enum.Material.Neon
-			elseif mat == "Couro" or mat == "Faixa" then Enum.Material.Fabric
-			else Enum.Material.Metal
-		part.Reflectance = if mat == "Ouro" then 0.18 else 0
+	-- A importação FBX pode chegar sem os materiais do Blender. A paleta do
+	-- GloveData/EffectsConfig é a fonte de aparência consistente para meshes e fallback.
+	local glow = mat == "Ciano" or mat == "Violeta"
+	local color = (EffectsConfig.Colors :: any)[mat]
+	if color then
+		part.Color = color
 	end
+	part.Material = if glow then Enum.Material.Neon
+		elseif mat == "Couro" or mat == "Faixa" then Enum.Material.Fabric
+		else Enum.Material.Metal
+	part.Reflectance = if mat == "Ouro" then 0.18 else 0
 	part.Anchored = false
 	part.CanCollide = false
 	part.CanQuery = false
@@ -65,7 +66,6 @@ local function style(part: BasePart, name: string, mat: string, preserveAppearan
 	part.Massless = true
 	part.CastShadow = not glow
 end
-
 -- devolve a peça e o deslocamento (já em escala) em relação à mão/antebraço
 local function makePart(d: any, scale: number, mesh: boolean): (BasePart, CFrame)
 	local part: BasePart
@@ -82,7 +82,7 @@ local function makePart(d: any, scale: number, mesh: boolean): (BasePart, CFrame
 		part = p
 		offset *= CFrame.Angles(math.rad(d.rot.X), math.rad(d.rot.Y), math.rad(d.rot.Z))
 	end
-	style(part, d.name, d.mat, mesh)
+	style(part, d.name, d.mat)
 	return part, offset
 end
 
