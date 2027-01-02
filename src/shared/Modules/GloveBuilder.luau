@@ -2,6 +2,7 @@
 -- Monta a luva no personagem. Usa os meshes do Blender se existirem em
 -- ReplicatedStorage.PulsoAstralAssets.LuvaAstral; senão monta com Parts (mesmas medidas).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Config = script.Parent.Parent.Config
 local GloveData = require(Config.GloveData)
@@ -26,22 +27,50 @@ local function imported(name: string): BasePart?
 end
 
 -- O FBX só pode ser usado com todos os meshes importados e nomeados corretamente.
--- Sem isso, mantém o fallback de Parts e avisa no Output como ativar o visual completo.
+-- Aguarda a árvore do Rojo por alguns segundos antes de decidir usar o fallback.
 local warnedMissingMeshes = false
+local reportedImportedMeshes = false
+
+local function waitForAssetModel(): Instance?
+	local assets = ReplicatedStorage:FindFirstChild("PulsoAstralAssets")
+	if not assets then
+		assets = ReplicatedStorage:WaitForChild("PulsoAstralAssets", 5)
+	end
+	if not assets then
+		return nil
+	end
+
+	local model = assets:FindFirstChild("LuvaAstral")
+	if not model then
+		model = assets:WaitForChild("LuvaAstral", 5)
+	end
+	return model
+end
+
 local function useMeshes(): boolean
+	local source = if RunService:IsServer() then "servidor" else "cliente"
+	local root = waitForAssetModel()
 	local missing = {}
 	for _, d in GloveData.Meshes do
 		if not imported(d.name) then
 			table.insert(missing, d.name)
 		end
 	end
+
 	if #missing == 0 then
+		if not reportedImportedMeshes then
+			reportedImportedMeshes = true
+			print(("[GloveBuilder] %s encontrou o modelo importado: %d/%d MeshParts em ReplicatedStorage.PulsoAstralAssets.LuvaAstral.")
+				:format(source, #GloveData.Meshes, #GloveData.Meshes))
+		end
 		return true
 	end
+
 	if not warnedMissingMeshes then
 		warnedMissingMeshes = true
-		warn(("[GloveBuilder] Luva Astral usando fallback de Parts: %d/%d meshes ausentes em ReplicatedStorage.PulsoAstralAssets.LuvaAstral. Importe assets/models/LuvaAstral.fbx e preserve os nomes. Faltando: %s")
-			:format(#missing, #GloveData.Meshes, table.concat(missing, ", ")))
+		local rootInfo = if root then root.ClassName .. " '" .. root.Name .. "'" else "não encontrado"
+		warn(("[GloveBuilder] %s usando fallback procedural: asset %s; %d/%d MeshParts ausentes. Faltando: %s")
+			:format(source, rootInfo, #missing, #GloveData.Meshes, table.concat(missing, ", ")))
 	end
 	return false
 end
